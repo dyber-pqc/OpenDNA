@@ -1894,7 +1894,9 @@ comment saying so, which is why it is said here.</p>
   wheel.</li>
 <li><strong>ESMFold structure prediction.</strong> No structures are predicted. The desktop
   application can open and view a PDB or mmCIF file you already have.</li>
-<li><strong>ESM-IF1 inverse folding.</strong> No sequence design.</li>
+<li><strong>ESM-IF1 inverse folding.</strong> Sequence design is back, but as a port of
+  <code>ProteinMPNN</code> rather than ESM-IF1 — a different model with a different
+  licence, so a pipeline built on the old one is not resumed by the new one.</li>
 <li><strong>Molecular dynamics.</strong> No simulation of any kind.</li>
 <li><strong>The antibody and plasmid tools, the model hub and the project
   templates.</strong> These were added after <code>v0.5.0-rc1</code> and were never part of a
@@ -1978,6 +1980,15 @@ triaging a few hundred candidates.</p>
 <li><code>--checkpoint</code> records results as they are produced and continues an
   interrupted run from the last complete chunk. Verified byte-identical to an
   uninterrupted run, including after a real process kill.</li>
+<li><code>design</code> writes sequences for a backbone, running a port of <code>ProteinMPNN</code>
+  (MIT) in process. The weights are not redistributed:
+  <code>scripts/convert_proteinmpnn.py</code> converts the published <code>.pt</code> once, checking
+  its digest, and without the result the command exits 3 naming the file it
+  looked for. The port reproduces the reference's encoder output to 3.1e-6 and
+  its log-probabilities to 2.3e-5 on two structures, which needs the weights
+  and so runs locally rather than in CI; CI checks the geometry, the tensor
+  shapes and the refusals. <strong>Nothing here says whether a design folds</strong>, and
+  the sequence recovery the output reports is not a success rate.</li>
 </ul>
 <h3 id="added-provenance-so-a-number-can-be-defended">Added — provenance, so a number can be defended<a class="headerlink" href="#added-provenance-so-a-number-can-be-defended" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2077,6 +2088,15 @@ triaging a few hundred candidates.</p>
 <li><strong>One machine.</strong> Every measurement in the documentation comes from a single
   Windows workstation with an RTX 2000 Ada. Cross-platform numerical agreement
   is untested.</li>
+<li><strong><code>design</code> is checked against the shapes in CI and the numbers locally.</strong>
+  Reproducing the reference needs its weights, which are not in the repository,
+  so those comparisons are <code>#[ignore]</code>d. CI checks the neighbour graph, the
+  radial basis, the checkpoint's 118 tensors and 1,660,485 parameters, and
+  seven exit-code cases against the compiled binary.</li>
+<li><strong><code>design</code> takes one chain at a time.</strong> The published model conditions on
+  every chain in an assembly, so a binder designed out of its complex ignores
+  the interface that shaped it. No position-fixing, residue-biasing or tied
+  positions either.</li>
 <li><strong>No clinical or diagnostic validation of any kind.</strong></li>
 <li><strong>Nothing detects out-of-domain input.</strong> The disorder head's confidence
   predicts error, which is not the same thing.</li>
