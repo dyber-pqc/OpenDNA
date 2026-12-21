@@ -137,3 +137,104 @@ def test_the_frame_has_a_row_per_result_when_pandas_is_installed():
     frame = run.frame
     assert len(frame) == len(UBIQUITIN)
     assert "accessibility" in frame.columns
+
+
+# --- What the frame carries -------------------------------------------------
+
+
+def test_chunk_without_a_checkpoint_is_refused():
+    """`chunk` bounds what an interruption costs, so it needs something to
+    resume from. Accepting it alone would silently do nothing."""
+    with pytest.raises(opendna.InputRejected) as caught:
+        opendna.predict("disorder", {"u": UBIQUITIN}, chunk=16)
+    assert "checkpoint" in str(caught.value)
+
+
+def test_a_run_repr_names_its_build_so_a_notebook_shows_it():
+    run = opendna.Run(
+        task="disorder",
+        rows=[{"position": 1}],
+        manifest={"head": {"build": "abc123"}},
+        device="cpu",
+    )
+    assert "abc123" in repr(run)
+    assert "disorder" in repr(run)
+
+
+def test_a_run_with_no_build_says_so_rather_than_looking_complete():
+    run = opendna.Run(task="disorder", rows=[], manifest={})
+    assert "unrecorded" in repr(run)
+
+
+def test_share_alike_is_read_from_the_manifest_not_assumed():
+    """Three heads are permissive and one is not. A caller redistributing a
+    result has to be able to tell which it is holding."""
+    permissive = opendna.Run(
+        task="disorder", rows=[], manifest={"head": {"license": {"share_alike": False}}}
+    )
+    restricted = opendna.Run(
+        task="solubility", rows=[], manifest={"head": {"license": {"share_alike": True}}}
+    )
+    assert not permissive.share_alike
+    assert restricted.share_alike
+    # Unstated is not the same as absent, and must not read as permissive.
+    assert not opendna.Run(task="disorder", rows=[], manifest={}).share_alike
+
+
+def test_the_frame_carries_its_provenance_into_attrs():
+    """The hole this package exists to close: a frame handed to somebody
+    else's function still has to know which build produced it."""
+    pytest.importorskip("pandas")
+    run = opendna.Run(
+        task="disorder",
+        rows=[{"position": 1, "probability": 0.5}],
+        manifest={"head": {"build": "abc123", "license": {"share_alike": False}}},
+        limitations=["measured on one workstation"],
+        head_version="1.0.0",
+        device="cpu",
+    )
+    frame = run.frame
+    carried = frame.attrs["opendna"]
+    assert carried["build"] == "abc123"
+    assert carried["task"] == "disorder"
+    assert carried["limitations"] == ["measured on one workstation"]
+    assert "1.0.0" in carried["citation"]
+    # attrs is the one thing pandas preserves across a copy, which is what
+    # makes this worth doing rather than documenting.
+    assert frame.copy().attrs["opendna"]["build"] == "abc123"
+
+
+def test_a_result_without_its_manifest_is_refused(tmp_path):
+    """Returning numbers whose provenance was not recorded would defeat the
+    point of the package more quietly than failing does."""
+    output = tmp_path / "out.json"
+    output.write_text("{}", encoding="utf-8")
+    with pytest.raises(opendna.OpenDnaError) as caught:
+        opendna._manifest_beside(output)
+    assert "provenance" in str(caught.value)
+
+
+@needs_heads
+def test_installed_reports_heads_as_data_with_their_digests():
+    heads = opendna.installed(models_dir=models_dir())
+    assert heads, "the heads are installed, so the lockfile must list them"
+    for head in heads:
+        assert head.task in opendna.TASKS
+        # The digest is the point: it is what `opendna models` checks against.
+        assert len(head.weights_sha256) == 64 or head.weights_sha256 == "unrecorded"
+
+
+@needs_heads
+def test_solubility_is_one_row_per_sequence_not_per_residue():
+    """Two of the four heads are per-residue and two are not. A caller who
+    assumes otherwise gets a length they cannot explain."""
+    run = opendna.solubility({"ubiquitin": UBIQUITIN}, models=models_dir())
+    assert len(run) == 1
+    assert "solubility_percent" in run.rows[0]
+
+
+@needs_heads
+def test_the_task_wrappers_agree_with_predict():
+    direct = opendna.predict("burial", {"u": UBIQUITIN}, models=models_dir())
+    wrapped = opendna.burial({"u": UBIQUITIN}, models=models_dir())
+    assert [r["accessibility"] for r in direct.rows] == [r["accessibility"] for r in wrapped.rows]

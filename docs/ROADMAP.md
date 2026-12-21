@@ -162,12 +162,34 @@ escape. So the plan distinguishes:
 Each tranche is shippable on its own, and each later one depends on an earlier
 one rather than on all of them.
 
-**1. Python bindings.** The notebook integration from the list. A package
-wrapping the command-line tool, returning per-residue results as data frames
-with the run manifest attached, so a notebook cannot lose the provenance the
-CSV carries. Fits the local-only premise exactly and makes the four existing
-heads reachable from where this audience works. Smallest item on the list and
-first because everything after it is easier to demonstrate from a notebook.
+**1. Python bindings. Done.** `bindings/python` is a pure-Python package
+driving the command-line tool, so it inherits the exit-code contract, the
+weight verification and the run manifest rather than reimplementing them. A
+compiled extension would have meant a wheel per platform and a second code path
+to keep honest, for the same four predictions.
+
+The provenance is the point. Every `Run` carries its manifest, its limitations
+and the head's licence, `cite()` prints what a methods section needs, and
+`Run.frame` writes all of it into `frame.attrs["opendna"]` — because what gets
+passed to the next function is the frame, not the `Run`, and `attrs` is the one
+thing pandas preserves across a copy. A result whose manifest the tool did not
+write is refused rather than returned bare, and there is no flag for turning
+that off.
+
+`installed()` answers "which heads, which digests" as data, by reading the
+lockfile `opendna models --lock` writes; `models()` still returns the prose
+report unparsed, because parsing prose into a promise is how a check stops
+checking. `fold()` returns the written structures and the engine manifest
+behind each. 23 tests, all passing against a release build and the real
+weights.
+
+What is not wrapped, and why: `opendna humanness` writes only a formatted
+table for a person to read — no `--format json`, no `-o` — so a binding would
+have to scrape prose, and would break the first time a column was widened. The
+fix is a machine-readable output mode on the command itself, which is the next
+piece of work on this tranche and is a change to the Rust tool rather than to
+the package. `split` and `merge` are absent too; `merge`'s refusal to join
+parts from different runs is the part of them worth exposing.
 
 **2. An external-engine adapter. Done.** `crates/opendna-engine` discovers an
 installed engine, identifies it by the version string it prints and the digest
