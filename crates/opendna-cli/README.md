@@ -768,8 +768,10 @@ not, and both reach the compiled binary:
 The MPL is file-level copyleft: distributing a binary containing those files
 obliges whoever distributes it to say so and to make their source available.
 Neither crate is modified here, so their source is the published crate at the
-version in `Cargo.lock`, and this table is the notice. OpenDNA's own code stays
-Apache-2.0.
+version in `Cargo.lock`, and this table is the notice. OpenDNA's own code is
+AGPL-3.0-only, which the MPL is compatible with; a commercial licence for
+OpenDNA does not change these two crates' terms, and the notice is owed either
+way. See [COMMERCIAL.md](../../COMMERCIAL.md).
 
 They are not optional. `hf-hub` 1.0 has no feature that turns off Xet support,
 and `hf-hub` is how the embedding model is fetched. A build that never needs to

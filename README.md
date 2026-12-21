@@ -229,10 +229,24 @@ Each workspace is built, linted with `clippy -D warnings`, and tested in CI.
 
 ## Licence
 
-The code is [Apache-2.0](LICENSE), which is what the `LICENSE` file and every
-crate's metadata say. An earlier README claimed "Apache 2.0 + Commons Clause",
-a different and more restrictive grant that appears nowhere in the repository;
-it was removed rather than acted on.
+The code is **[AGPL-3.0-only](LICENSE)**, which is what the `LICENSE` file and
+every workspace's metadata say. Use it, change it, run it on your own
+sequences: that costs nothing and is the point. What the Affero licence asks is
+that if you *distribute* it, or let others use it *over a network*, or combine
+it with code you want to keep closed, the source goes with it under the same
+terms. Running it internally on your own data triggers none of that.
+
+A separate commercial licence, which removes those conditions, is available for
+anyone the Affero terms do not suit — see **[COMMERCIAL.md](COMMERCIAL.md)**.
+Asking which side of the line you are on is free, and the answer is often "you
+are fine under the AGPL".
+
+Releases up to `v0.6.0-rc1` were Apache-2.0, and that grant cannot be
+withdrawn from the code as it then stood: anyone may fork the last Apache-2.0
+commit and continue under those terms. Its text is kept at
+[LICENSE-APACHE](LICENSE-APACHE). An even earlier README claimed "Apache 2.0 +
+Commons Clause", a grant that appeared nowhere in the repository; it was
+removed rather than acted on.
 
 **Model weights are not all under the same licence, because their training
 data is not.** The stability and disorder heads are Apache-2.0: their sources

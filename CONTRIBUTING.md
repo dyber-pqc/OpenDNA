@@ -73,13 +73,23 @@ By participating, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Licence
 
 By contributing, you agree to licence your contributions under the same terms
-as the project: **[Apache-2.0](LICENSE)**.
+as the project: **[AGPL-3.0-only](LICENSE)**.
 
-This previously said "Apache 2.0 + Commons Clause", which is a different and
-more restrictive grant and is not the licence in the `LICENSE` file or in any
-crate's metadata. It mattered more here than in a README: this paragraph is
-what a contributor agrees to, and it was asking them to agree to terms the
-project does not use.
+**You also grant the maintainer the right to license your contribution under
+other terms**, including the commercial licence described in
+[COMMERCIAL.md](COMMERCIAL.md). Dual licensing only works if one party can
+relicense the whole tree, and a contribution that cannot be relicensed would
+make that impossible for the file it touches. This is the ordinary arrangement
+for a dual-licensed project, and it is stated here rather than buried in a
+separate agreement so that you can decide before you open a pull request. If
+you are not able to grant it, say so in the pull request and it can be
+discussed — do not agree to something you cannot.
+
+The project was Apache-2.0 up to `v0.6.0-rc1`; [LICENSE-APACHE](LICENSE-APACHE)
+keeps that text. An earlier CONTRIBUTING said "Apache 2.0 + Commons Clause",
+which was never the licence in the `LICENSE` file or in any crate's metadata.
+It mattered more here than in a README: this paragraph is what a contributor
+agrees to, and it was asking them to agree to terms the project did not use.
 
 Model weights are a separate question — they carry the licence their training
 data requires, and those differ. See the [licence section of the
