@@ -57,11 +57,26 @@ feature.
   Windows workstation. CI builds and tests on three operating systems, but
   nothing has checked that they produce the same values. `opendna selftest`
   is the tool for this; it needs running on the other two.
-- **Load the embedding model concurrently.** Two runs cannot read the Hugging
-  Face cache at the same time; on Windows the second is refused the weights
-  file. Staging a bundle works around it and is documented, but a tool whose
-  own `split` command exists to run parts in parallel should not need a
-  workaround for it.
+- **Load the embedding model concurrently. Done.** `download_file` took a lock
+  and wrote inside the Hugging Face cache even for a file already in it, and on
+  Windows a second process doing that at the same time was refused the weights
+  outright. `weights::fetch` now resolves a cached repository itself and reads
+  the blobs, which is what the staged path always did and is safe for any
+  number of processes. Measured: three concurrent runs through the cache all
+  succeed and produce byte-identical output; the two inference tests no longer
+  take a mutex, and their running in parallel is the regression test.
+
+  What is still single-writer is the *first* download, before anything has
+  cached the model. That is one run on a fresh machine, not a property of
+  normal use, and the error says that narrower thing rather than sending people
+  to `stage` for a problem they no longer have.
+
+  Two things fell out of it. A cached repository is no longer re-checked
+  against the Hub, which is the direction this project wants — an embedding
+  model that changed under a study would change its results. And the manifest
+  now records the embedding model's path and size in the cache case, which it
+  could not before because nothing resolved a path; the digest is still absent,
+  because hashing 568 MB costs about as long as a small run.
 - **Let `selftest` check the heads that are present.** It needs all four
   installed and exits 3 with fewer, which is wrong for the common case: a lab
   that wants only disorder cannot verify the head it has. `opendna models`

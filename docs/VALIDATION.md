@@ -400,19 +400,28 @@ possibly obliging.
 
 ## Can several runs go at once on one machine?
 
-Only against a staged bundle. Measured:
+Yes. It was once only against a staged bundle; both measurements are kept
+because the second is only meaningful beside the first.
 
 | | |
 |---|---|
-| Two runs loading the embedding model through the Hugging Face cache | one failed, exit 3 |
+| Two runs through the Hugging Face cache, before the fix | one failed, exit 3 |
 | Three runs against a directory produced by `opendna stage` | all three fine |
+| Three runs through the Hugging Face cache, after the fix | all three fine, byte-identical output |
 
-The cache is not safe for two processes to read at the same time; on Windows
-the second is refused the weights file by the operating system. A staged
-bundle is opened read-only and shares without trouble. So a node running
-several parts of a split in parallel needs `opendna stage` once and then
-`--models <bundle> --offline` on each task, which is what the cluster section
-of the CLI README now says. The error a failed concurrent run prints names
+The cause was never the reading. `download_file` took a lock and wrote inside
+the cache even when every byte it wanted was already there, and on Windows the
+second process doing that was refused the weights file by the operating
+system. `weights::fetch` now resolves the cache itself and reads the blobs,
+which is what the staged path always did, so both paths are now plain
+read-only file access and share without trouble.
+
+A staged bundle is still the right thing on a cluster, for the reasons it was
+always right: one copy on shared storage, `--offline` so nothing reaches the
+network from a compute node, and a recorded digest in every manifest. It is no
+longer required in order to run parts in parallel. What is still single-writer
+is the first download on a machine that has never fetched the model; the error
+a failed concurrent run prints names
 this as the likely cause.
 
 ## What has not been checked

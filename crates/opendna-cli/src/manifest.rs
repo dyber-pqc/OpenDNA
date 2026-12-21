@@ -45,7 +45,14 @@ pub fn path_for(output: &Path) -> PathBuf {
 /// — which is valid for the operating system and awkward for everything that
 /// reads the manifest afterwards.
 fn shown(path: &Path) -> String {
-    path.display().to_string().replace('\\', "/")
+    let text = path.display().to_string();
+    // Windows verbatim prefix. The cache resolver hands back paths the
+    // operating system canonicalised, which carry `\\?\` -- and replacing the
+    // separators below turns that into `//?/H:/...`, which reads like a
+    // malformed URL in a file a person is meant to check. The prefix says
+    // nothing a reader needs; the path without it is the same file.
+    let text = text.strip_prefix(r"\\?\").map_or(text.as_str(), |rest| rest);
+    text.replace('\\', "/")
 }
 
 /// SHA-256 of bytes already in hand.
@@ -446,6 +453,24 @@ mod tests {
             abstention: None,
             intervals: None,
         }
+    }
+
+    /// A manifest is read by a person checking where a number came from, and
+    /// `//?/H:/...` reads like a malformed URL. The prefix arrives on any path
+    /// the operating system canonicalised, which is every path the Hugging
+    /// Face cache resolver returns.
+    #[test]
+    fn a_windows_verbatim_prefix_is_not_carried_into_the_manifest() {
+        let shown_path = shown(Path::new(r"\\?\H:\cache\model.safetensors"));
+        assert_eq!(shown_path, "H:/cache/model.safetensors");
+        assert!(!shown_path.contains('?'), "{shown_path}");
+    }
+
+    /// An ordinary path must come through unchanged apart from its separators.
+    #[test]
+    fn a_plain_path_only_has_its_separators_swapped() {
+        assert_eq!(shown(Path::new(r"models\disorder.safetensors")), "models/disorder.safetensors");
+        assert_eq!(shown(Path::new("models/disorder.safetensors")), "models/disorder.safetensors");
     }
 
     fn embedder() -> Embedder {

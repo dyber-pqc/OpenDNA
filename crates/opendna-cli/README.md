@@ -369,15 +369,20 @@ opendna split -i candidates.fasta --out-dir parts --parts 20
 opendna merge --output disorder.csv parts/part-*.csv
 ```
 
-**Stage the bundle first if parts will run at the same time.** This is not an
-optimisation. Two runs that both load the embedding model through the Hugging
-Face cache cannot do it at once: on Windows the second is refused the weights
-file by the operating system and exits 3 saying the installation needs
-fixing, which is unhelpful but not wrong — what needs fixing is that the
-model is being read out of a cache instead of a bundle. Measured here: two
-concurrent runs through the cache, one failed; three concurrent runs against a
-staged directory, all three fine. A staged bundle is opened read-only and
-shares without trouble, which is also why `--offline` is the right flag for a
+**Stage the bundle, though parts running at the same time no longer require
+it.** Concurrent runs through the Hugging Face cache used to fail — the second
+process was refused the weights file on Windows — and staging was the
+workaround. That is fixed: a cached repository is resolved and read directly
+now, and three concurrent runs through the cache produce byte-identical
+output. The one case still left is the very first download on a machine that
+has never fetched the model, where several runs starting at once download over
+each other; let one finish, or stage.
+
+The reasons to stage anyway are the ones it was always for: one copy on shared
+storage instead of a cache per node, a digest recorded in every manifest, and
+`--offline` so nothing on a compute node reaches the network. A staged bundle
+is opened read-only and shares without trouble, which is also why `--offline`
+is the right flag for a
 cluster task.
 
 Nextflow and Snakemake modules are in [pipelines/](../../pipelines), along with

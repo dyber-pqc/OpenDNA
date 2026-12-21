@@ -63,21 +63,17 @@ fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", hasher.finalize())
 }
 
-/// Held for the whole of any test that spawns a run which embeds something.
-///
-/// The Hugging Face cache cannot be read by two processes at once: on Windows
-/// the second one is refused the weights file. Cargo runs tests in parallel,
-/// so without this the two inference tests race and whichever loses reports a
-/// broken installation. Not a workaround for a test bug -- it is the same
-/// constraint real users have, and `staging::open_embedder` says so in its
-/// error.
-static EMBEDDER: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// Take that lock, ignoring poisoning: a panic in the other test tells us
-/// nothing about whether the cache is readable now.
-fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
-    EMBEDDER.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
+// The two tests below used to take a mutex so that only one of them embedded
+// anything at a time. The reason was real: `download_file` took a lock and
+// wrote inside the Hugging Face cache even for a file already in it, and on
+// Windows the second process was refused the weights outright. `weights::fetch`
+// now resolves a cached repository itself and reads it, so that is no longer
+// true and the lock is gone.
+//
+// Them running in parallel is the regression test. Cargo runs tests in a
+// thread each, so `cargo test --release -- --ignored` puts two processes
+// through the cache at once, which is exactly the thing that used to fail.
+// Restoring a lock here would make the suite pass while the bug came back.
 
 /// Run the binary and return (status code, stdout).
 fn run(args: &[&str]) -> (i32, String) {
@@ -495,7 +491,6 @@ fn every_kind_of_failure_returns_the_status_the_contract_promises() {
 #[test]
 #[ignore = "embeds a sequence; run with --release -- --ignored"]
 fn a_checkpoint_from_another_run_is_refused_and_an_interrupted_one_is_continued() {
-    let _one_at_a_time = one_at_a_time();
     let Some(installed) = models() else {
         println!("no heads installed; skipping.");
         return;
@@ -585,7 +580,6 @@ fn a_checkpoint_from_another_run_is_refused_and_an_interrupted_one_is_continued(
 #[test]
 #[ignore = "embeds a sequence; run with --release -- --ignored"]
 fn a_working_run_exits_zero_and_a_wrong_model_exits_five() {
-    let _one_at_a_time = one_at_a_time();
     let Some(installed) = models() else {
         println!("no heads installed; skipping.");
         return;
