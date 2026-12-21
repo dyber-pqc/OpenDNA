@@ -80,6 +80,27 @@ take hours can be made interruptible with `--checkpoint`. See
 [crates/opendna-cli](crates/opendna-cli) for the command, and
 [CAID.md](crates/opendna-cli/CAID.md) for the assessment format.
 
+To design a sequence for a backbone instead of scoring a sequence you already
+have — the question the other way round:
+
+```bash
+python scripts/convert_proteinmpnn.py --weights v_48_020.pt --out models/proteinmpnn
+opendna design --input 1crn.pdb --chain A --designs 8 --temperature 0.1
+```
+
+This is a port of [ProteinMPNN](https://github.com/dauparas/ProteinMPNN) (MIT),
+checked against the published model rather than reimplemented from the paper:
+on two structures it reproduces the reference's encoder output to 3.1e-6 and
+its per-position log-probabilities to 2.3e-5. The weights are not
+redistributed here; fetch `v_48_020.pt` from that repository and convert it
+once with the script above, which refuses a checkpoint whose digest it does not
+recognise. Without it the command exits 3 naming the file it looked for.
+
+**Nothing in this repository says whether a designed sequence folds.** The
+model was trained to recover native sequences from backbones, and sequence
+recovery against the deposited sequence — which is what the output reports — is
+not a success rate. The output and its manifest say so in full.
+
 The desktop application is the same models with a structure viewer; see
 [Build](#build).
 
@@ -147,14 +168,15 @@ Earlier versions of this README advertised all of these. None of them is
 implemented here:
 
 - docking, molecular dynamics, or free-energy calculation
-- sequence or backbone design
+- backbone design — generating a fold, rather than a sequence for one
 - any trained antibody model, light-chain or paired-chain scoring, or
   developability beyond humanness
 - any HTTP API or hosted service
 
-Two of those have changed shape rather than arriving. OpenDNA still folds
-nothing and designs nothing itself; what it has is an adapter that finds,
-identifies and pins external programs, and one command that uses it:
+Sequence design has since arrived, and two of the rest changed shape rather
+than arriving. OpenDNA still folds nothing itself; what it has for that is an
+adapter that finds, identifies and pins external programs, and one command that
+uses it:
 
 - **`opendna fold`** predicts structures by driving an ESMFold or ColabFold
   that you installed. With neither installed it exits 3 naming what it looked
@@ -164,6 +186,9 @@ identifies and pins external programs, and one command that uses it:
 - **`opendna engines`** says which external programs are present, which
   version each reports, and pins them in an `engines.lock`. Docking and
   molecular dynamics are declared there and not yet driven.
+- **`opendna design`** designs sequences for a backbone, running a port of
+  `ProteinMPNN` in process rather than driving anything. What it does *not* do
+  is say whether a design folds — see [Quick start](#quick-start).
 
 The heads call a notebook through [Python bindings](bindings/python), which is
 the only way OpenDNA is reachable from outside a terminal. There is still no

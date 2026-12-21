@@ -43,7 +43,9 @@ comment saying so, which is why it is said here.
   wheel.
 - **ESMFold structure prediction.** No structures are predicted. The desktop
   application can open and view a PDB or mmCIF file you already have.
-- **ESM-IF1 inverse folding.** No sequence design.
+- **ESM-IF1 inverse folding.** Sequence design is back, but as a port of
+  `ProteinMPNN` rather than ESM-IF1 — a different model with a different
+  licence, so a pipeline built on the old one is not resumed by the new one.
 - **Molecular dynamics.** No simulation of any kind.
 - **The antibody and plasmid tools, the model hub and the project
   templates.** These were added after `v0.5.0-rc1` and were never part of a
@@ -109,6 +111,15 @@ triaging a few hundred candidates.
 - `--checkpoint` records results as they are produced and continues an
   interrupted run from the last complete chunk. Verified byte-identical to an
   uninterrupted run, including after a real process kill.
+- `design` writes sequences for a backbone, running a port of `ProteinMPNN`
+  (MIT) in process. The weights are not redistributed:
+  `scripts/convert_proteinmpnn.py` converts the published `.pt` once, checking
+  its digest, and without the result the command exits 3 naming the file it
+  looked for. The port reproduces the reference's encoder output to 3.1e-6 and
+  its log-probabilities to 2.3e-5 on two structures, which needs the weights
+  and so runs locally rather than in CI; CI checks the geometry, the tensor
+  shapes and the refusals. **Nothing here says whether a design folds**, and
+  the sequence recovery the output reports is not a success rate.
 
 ### Added — provenance, so a number can be defended
 
@@ -208,6 +219,15 @@ triaging a few hundred candidates.
 - **One machine.** Every measurement in the documentation comes from a single
   Windows workstation with an RTX 2000 Ada. Cross-platform numerical agreement
   is untested.
+- **`design` is checked against the shapes in CI and the numbers locally.**
+  Reproducing the reference needs its weights, which are not in the repository,
+  so those comparisons are `#[ignore]`d. CI checks the neighbour graph, the
+  radial basis, the checkpoint's 118 tensors and 1,660,485 parameters, and
+  seven exit-code cases against the compiled binary.
+- **`design` takes one chain at a time.** The published model conditions on
+  every chain in an assembly, so a binder designed out of its complex ignores
+  the interface that shaped it. No position-fixing, residue-biasing or tied
+  positions either.
 - **No clinical or diagnostic validation of any kind.**
 - **Nothing detects out-of-domain input.** The disorder head's confidence
   predicts error, which is not the same thing.

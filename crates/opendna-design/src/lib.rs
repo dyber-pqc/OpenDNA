@@ -45,7 +45,8 @@ pub mod model;
 pub mod weights;
 
 pub use features::{radial_basis, radial_basis_block, relative_offsets, RBF_WIDTH};
-pub use graph::{Backbone, ResidueBackbone};
+pub use graph::{native_sequence, Backbone, ResidueBackbone};
+pub use model::{Design, Model};
 
 use opendna_core::Vec3;
 

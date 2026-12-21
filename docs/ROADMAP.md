@@ -313,16 +313,18 @@ viscosity and expression are separate measurements with separate data. The
 table's own caveat is that its donor units are shallow, so every prevalence is
 biased down and its scores are **not** comparable with published OASis values.
 
-**5. Sequence design. Started; the model is not implemented.** ProteinMPNN is
-small enough to port honestly — 1,660,485 parameters, MIT licensed — and
-inverse folding is a real capability rather than a wrapper. It needs a backbone
-as input, which tranche 3 now produces.
+**5. Sequence design. Done.** ProteinMPNN is small enough to port honestly —
+1,660,485 parameters, MIT licensed — and inverse folding is a real capability
+rather than a wrapper. It needs a backbone as input, which tranche 3 now
+produces.
 
-What exists is `crates/opendna-design`: the specification, read out of the
-reference implementation rather than guessed, the backbone geometry it applies
-to, and the neighbour graph the whole model hangs off. **Nothing designs a
-sequence yet.** The edge features, the three encoder layers, the three decoder
-layers and the autoregressive sampler are all still to write.
+`crates/opendna-design` is the model and `opendna design` is the command.
+Pointed at a structure it writes sequences for the backbone, with each one's
+agreement with the deposited sequence and the model's own confidence in what it
+chose. The weights are not redistributed here: `scripts/convert_proteinmpnn.py`
+turns the published `.pt` into safetensors once, checking its digest rather
+than recording it, and without the result the command exits 3 naming the file
+it looked for.
 
 The graph is the part that is finished and checked. `Backbone` reads a chain
 out of a parsed structure — erroring on a residue with an incomplete backbone
@@ -471,8 +473,47 @@ silently wrong: `rand` 0.10 moved the convenience methods onto a new `RngExt`
 trait, leaving `rand::Rng` as the low-level core trait. Code written against
 0.9 does not fail to sample — it fails to compile, which is the good outcome.
 
-Still to write: the `opendna design` command, the manifest entry and the
-documentation. The model itself is done.
+**The command is written, and writing it turned up two things.** `opendna
+design` reads a chain, designs for it, and writes FASTA or JSON with a
+manifest beside it recording the checkpoint, the seed and the temperature —
+which together are the whole of the run's randomness, so the same four reproduce
+the same designs. On crambin it recovers 50.0–58.7% of the native sequence
+across four designs at temperature 0.1, and all six of crambin's cysteines come
+back in every one, which is the model reading real disulfide geometry rather
+than amino-acid frequencies.
+
+The first thing it turned up was in my own help text. I had written that
+`--temperature 0` "makes the run deterministic and produces one distinct
+sequence however many are asked for". The run disproved it: the decoding order
+is randomised per design whatever the temperature, so greedy designs still
+differ from each other — reproducibly for a given seed, but not identically.
+Corrected rather than left standing.
+
+The second was a fidelity gap. The reference omits the unknown residue `X` by
+default (`omit_AAs='X'`) and this port did not, so a design could in principle
+have carried an `X` — not something anyone can order from a synthesis house,
+and output that would read as an answer. `Model::design` now takes it off the
+table before choosing while `decode_with` still hands the caller all twenty-one
+unmasked, which keeps the faithful-sampler and raw-machinery roles separate.
+
+The checkpoint is verified against the digest its converter recorded, which
+catches one flipped byte in 6.6 MB. That case deserves its own note: the file
+opens, the tensors load, and the sequences it produces are accounted for by
+nothing. It is neither a crash nor a bad input, so it exits 3, and the test for
+it was falsified — with the check removed, the junk-bytes case is caught only
+by accident and a swapped real checkpoint would not be caught at all.
+
+Seven exit-code cases are checked against the compiled binary in CI without any
+weights. What they cannot check is a design, so the honest summary of this
+tranche stays: **CI verifies the shapes and the refusals, and a local run
+verifies the numbers.**
+
+What is not here: one chain at a time, so a binder designed out of its complex
+ignores the interface that shaped it; no position-fixing, residue-biasing or
+tied positions; and no soluble or side-chain variant of the model. And nothing
+in this repository says whether a design folds — the model was trained to
+recover native sequences, sequence recovery is not a success rate, and the
+output says both.
 
 That order was deliberate. A port of somebody else's trained model is only
 worth having if it reproduces that model, so the first thing built was the

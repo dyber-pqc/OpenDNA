@@ -6,7 +6,7 @@
 //! reference built, for both committed structures, rather than argued about.
 
 use opendna_core::{Atom, Chain, Residue, ResidueId, Structure, Vec3};
-use opendna_design::{Backbone, DesignError, NEIGHBOURS};
+use opendna_design::{native_sequence, Backbone, DesignError, ALPHABET, NEIGHBOURS};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -223,4 +223,36 @@ fn non_amino_acids_are_left_out() {
     )
     .expect("water should be skipped, not fail the read");
     assert_eq!(parsed.len(), 2, "only the two amino acids belong in the graph");
+}
+
+/// The native sequence and the backbone must be the same residues in the same
+/// order, because a design run subtracts one from the other to say how much of
+/// the original it recovered. If they drifted apart, that figure would be
+/// computed against a sequence offset from its own coordinates and would still
+/// look like a percentage.
+#[test]
+fn the_native_sequence_lines_up_with_the_backbone() {
+    let whole = &[("N", 0.0), ("CA", 1.458), ("C", 2.009), ("O", 3.1)];
+    let parsed = structure(vec![
+        residue("THR", 1, whole),
+        residue("HOH", 2, &[("O", 0.0)]),
+        residue("TRP", 3, whole),
+        residue("GLY", 4, whole),
+    ]);
+
+    let backbone = Backbone::from_structure(&parsed, "A").expect("a complete chain should read");
+    let native = native_sequence(&parsed, "A").expect("chain A is there");
+
+    assert_eq!(native.len(), backbone.len(), "the sequence is not the length of the backbone");
+    let letters: String = native.iter().map(|&index| ALPHABET.as_bytes()[index] as char).collect();
+    assert_eq!(letters, "TWG", "the water should be dropped from both, not just one");
+}
+
+/// The same chain lookup, and the same error, as the backbone reader.
+#[test]
+fn the_native_sequence_refuses_a_chain_that_is_not_there() {
+    let whole = &[("N", 0.0), ("CA", 1.458), ("C", 2.009), ("O", 3.1)];
+    let parsed = structure(vec![residue("ALA", 1, whole)]);
+    let message = native_sequence(&parsed, "Z").expect_err("chain Z is not here").to_string();
+    assert!(message.contains("\"Z\""), "{message}");
 }

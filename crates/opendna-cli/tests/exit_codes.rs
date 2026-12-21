@@ -25,6 +25,7 @@
 
 #![allow(clippy::unwrap_used, clippy::print_stdout)]
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -641,4 +642,117 @@ fn models_fails_on_corrupt_weights_and_passes_on_a_good_install() {
     std::fs::write(&path, bytes).unwrap();
     assert_eq!(run(&["--models", good.to_str().unwrap(), "models"]).0, 3);
     std::fs::remove_dir_all(&base).ok();
+}
+
+/// A small PDB with one chain of `count` residues.
+///
+/// Coordinates are a straight line rather than a real backbone, which is fine:
+/// every case below refuses before anything is designed, and the ones that
+/// reach the model fail on the checkpoint. `drop` leaves one atom out of one
+/// residue, which is how the incomplete-backbone case is built -- by not
+/// writing the atom rather than by filtering the text afterwards, so a change
+/// to the column layout cannot silently turn that case into a different one.
+fn straight_chain(count: usize, chain: char, drop: Option<(usize, &str)>) -> String {
+    let mut text = String::new();
+    let mut serial = 1;
+    for residue in 0..count {
+        #[allow(clippy::cast_precision_loss)]
+        let base = residue as f64 * 3.8;
+        for (name, offset) in [("N", 0.0), ("CA", 1.0), ("C", 2.0), ("O", 2.5)] {
+            if drop == Some((residue, name)) {
+                continue;
+            }
+            // Columns as the format defines them: serial 7-11, atom name
+            // 13-16, residue name 18-20, chain 22, sequence number 23-26,
+            // coordinates from 31.
+            let _ = writeln!(
+                text,
+                "ATOM  {serial:>5} {name:^4} ALA {chain}{:>4}    {:>8.3}{:>8.3}{:>8.3}  1.00  0.00",
+                residue + 1,
+                base + offset,
+                0.0,
+                0.0
+            );
+            serial += 1;
+        }
+    }
+    text.push_str("END\n");
+    text
+}
+
+/// `design`'s share of the contract.
+///
+/// None of this needs the `ProteinMPNN` weights, which are not redistributed
+/// here. Every case either refuses before the checkpoint is opened or refuses
+/// the checkpoint itself, and the two digest cases are the ones worth having:
+/// a checkpoint that no longer matches the digest its converter recorded is
+/// not a crash and not a bad input, and loading it anyway would produce
+/// sequences nothing could account for.
+#[test]
+fn design_refuses_in_the_ways_the_contract_promises() {
+    let base = scratch("design");
+    let pdb = base.join("chain.pdb");
+    std::fs::write(&pdb, straight_chain(6, 'A', None)).unwrap();
+    let p = pdb.to_str().unwrap();
+
+    let empty = base.join("empty-models");
+    std::fs::create_dir_all(&empty).unwrap();
+    let e = empty.to_str().unwrap();
+
+    let mut failures = Vec::new();
+
+    // No checkpoint: an installation problem, and the message has to say how
+    // to make one, because the weights are deliberately not in this
+    // repository and a bare "not found" sends the reader nowhere.
+    let (code, said) = run_bare(&["design", "-i", p, "--models", e]);
+    check(&mut failures, 3, "no checkpoint", code, "convert_proteinmpnn.py", &said);
+
+    // Unreadable structure, checked before anything is loaded.
+    let (code, said) = run_bare(&["design", "-i", base.join("none.pdb").to_str().unwrap(), "--models", e]);
+    check(&mut failures, 4, "missing structure", code, "reading", &said);
+
+    // A chain that is not there says which chains are.
+    let (code, said) = run_bare(&["design", "-i", p, "--chain", "Q", "--models", e]);
+    check(&mut failures, 4, "no such chain", code, "it has A", &said);
+
+    // A request that cannot produce anything.
+    let (code, said) = run_bare(&["design", "-i", p, "--designs", "0", "--models", e]);
+    check(&mut failures, 2, "zero designs", code, "would produce nothing", &said);
+
+    // A residue missing a backbone atom is an error naming the atom, not a
+    // dropped residue and not an invented coordinate.
+    let gappy = base.join("gappy.pdb");
+    std::fs::write(&gappy, straight_chain(3, 'A', Some((1, "O")))).unwrap();
+    let (code, said) = run_bare(&["design", "-i", gappy.to_str().unwrap(), "--models", e]);
+    check(&mut failures, 4, "incomplete backbone", code, "backbone is incomplete", &said);
+
+    // A checkpoint whose recorded digest is not the digest it has. Nothing is
+    // corrupt as far as the operating system is concerned and the file opens
+    // fine; it is simply not the file its provenance describes.
+    let wrong = base.join("wrong-digest");
+    std::fs::create_dir_all(wrong.join("proteinmpnn")).unwrap();
+    std::fs::write(wrong.join("proteinmpnn/v_48_020.safetensors"), b"not a checkpoint").unwrap();
+    std::fs::write(
+        wrong.join("proteinmpnn/provenance.json"),
+        r#"{"converted_sha256": "0000000000000000000000000000000000000000000000000000000000000000"}"#,
+    )
+    .unwrap();
+    let (code, said) = run_bare(&["design", "-i", p, "--models", wrong.to_str().unwrap()]);
+    check(&mut failures, 3, "digest does not match provenance", code, "replaced or damaged", &said);
+
+    // The same file with an honest digest gets past that check and is refused
+    // by the loader instead, which is the behaviour that matters: a matching
+    // digest is not a claim that the bytes are a model.
+    let honest = base.join("honest-digest");
+    std::fs::create_dir_all(honest.join("proteinmpnn")).unwrap();
+    std::fs::write(honest.join("proteinmpnn/v_48_020.safetensors"), b"not a checkpoint").unwrap();
+    std::fs::write(
+        honest.join("proteinmpnn/provenance.json"),
+        format!(r#"{{"converted_sha256": "{}"}}"#, sha256(b"not a checkpoint")),
+    )
+    .unwrap();
+    let (code, said) = run_bare(&["design", "-i", p, "--models", honest.to_str().unwrap()]);
+    check(&mut failures, 3, "digest matches but the bytes are not a model", code, "will not load", &said);
+
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

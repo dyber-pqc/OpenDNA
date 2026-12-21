@@ -470,7 +470,9 @@ a residue the sequence does not have, a sequence longer than the embedding
 model takes, and an antibody with no 9-mer `humanness` can score. 5 comes from
 `selftest`; from `fold` when an engine exits cleanly having returned a
 structure that is not the sequence it was sent; and from `humanness` when the
-threshold asked for is finer than the table can express.
+threshold asked for is finer than the table can express. For `design`, 3 also
+covers a checkpoint whose digest no longer matches what its `provenance.json`
+recorded, and 4 a residue with an incomplete backbone.
 
 A folding engine that fails outright is 1, deliberately. The cause could be the
 installation (a missing CUDA library), the input (a sequence longer than the
@@ -568,6 +570,127 @@ conventions and a different check than "one chain, this sequence"; and any use
 of the predicted coordinates beyond writing them out. The desktop application
 opens a PDB file, so a folded model can be viewed; nothing yet feeds one back
 into a head.
+
+## Designing a sequence for a backbone
+
+`opendna design` takes coordinates and says what sequence would fold into
+them. Every other command here takes a sequence and says something about it;
+this is the question the other way round, and it is most of what protein
+engineering consists of.
+
+It runs a port of [ProteinMPNN](https://github.com/dauparas/ProteinMPNN) (MIT)
+in process — nothing external is driven and nothing is downloaded. The weights
+are not redistributed by OpenDNA. Fetch `v_48_020.pt` from that repository and
+convert it once:
+
+```bash
+python scripts/convert_proteinmpnn.py --weights v_48_020.pt --out models/proteinmpnn
+```
+
+The converter checks the source digest rather than recording it: a converter
+that accepts whatever it is given produces a file whose provenance is a guess.
+It writes the tensors as safetensors — the published `.pt` is a pickle, and
+unpickling executes what is in the file, so a `.pt` is a program and not a
+document — plus a `provenance.json` saying what they came from.
+
+```bash
+opendna design -i 1crn.pdb --chain A --designs 4 --temperature 0.1
+```
+
+```text
+; opendna design 0.6.0-rc1
+; backbone: 1crn.pdb chain A
+; 46 residues, all of them designed
+; model: ProteinMPNN v_48_020.pt, the published checkpoint this port was written against
+; temperature 0.1, seed 0
+>native description="the deposited sequence, for comparison"
+TTCCPSIVARSNFNVCRLPGTPEAICATYTGCIIIPGATCPGDYAN
+>design_1 recovery=0.543 confidence=-0.827 length=46
+TVCCPSEEAKKRYEECLKPGTPAEECAKATGCIIIPGTTCPSNYPY
+>design_2 recovery=0.587 confidence=-0.754 length=46
+TVCCPSEAARKAYEECRKSGTPDEECAKATGCIIIPGTTCPPDYPY
+```
+
+A chain whose records are not all amino acids says so rather than leaving a
+difference for the reader to notice: on 1UBQ, whose chain A carries 58 waters,
+the line reads `76 amino acids designed; the chain's other 58 records are not
+amino acids (waters, ligands or modified residues) and are not part of the
+graph`. Those records are dropped from the sequence and the backbone together,
+by one filter, so the designed sequence is never offset against its own
+coordinates — which is asserted rather than assumed, because a shifted sequence
+would still produce a recovery figure that looked like a percentage.
+
+(The limitation lines are elided above; the real output carries them.)
+
+**Nothing here says whether a design folds.** The model was trained to recover
+native sequences from backbones. This repository has no way to test a design
+computationally or experimentally, and nothing in it will acquire one by
+accident.
+
+**`recovery` is not a success rate.** It is agreement with the deposited
+sequence, which is one solution to this backbone rather than the solution. A
+low recovery is not by itself a worse design and a high one is not a validated
+design. It is reported because it is the only check available without a lab,
+and labelled rather than left for the reader to infer.
+
+**`confidence` is the model's own mean log-probability for the residues it
+chose**, at temperature one whatever temperature they were drawn at. It ranks
+designs of the same backbone against each other. It is not calibrated and it
+does not compare across backbones: a longer or differently packed chain is a
+different problem.
+
+### Why the designs differ from each other
+
+Each design gets a fresh random decoding order, which is what the reference
+does. The order decides what each position is allowed to see — a position
+scored late sees the residues chosen before it, and one scored early sees
+almost nothing — so a fixed order would give the same backbone the same answer
+for reasons that have nothing to do with the structure.
+
+That holds at `--temperature 0` too. Greedy decoding takes the most likely
+residue at each step rather than drawing one, but the orders still vary, so the
+designs still differ. What `--seed` fixes is the whole run: the same seed,
+checkpoint, structure and chain give the same set of designs, in the same
+order.
+
+The unknown residue `X` is taken off the table before each position is chosen,
+which is the reference's default (`omit_AAs='X'`). The log-probabilities
+`--format json` reports are unmasked — that changes what gets chosen, not what
+the model thought.
+
+### What is checked, and what is not
+
+The port is compared against the published model rather than argued about. On
+two structures it reproduces the reference's encoder output to 3.1e-6 and its
+per-position log-probabilities to 2.3e-5, and its designed sequences match the
+reference's character for character. Those comparisons need the weights, so
+they are `#[ignore]`d and run deliberately:
+
+```bash
+OPENDNA_PROTEINMPNN=models/proteinmpnn/v_48_020.safetensors   cargo test --release -p opendna-design -- --ignored
+```
+
+What continuous integration checks without the weights is the geometry — the
+neighbour graph and the radial basis, index for index against committed
+reference activations — and that this build's idea of the checkpoint's 118
+tensors and 1,660,485 parameters is the real one. So: **CI verifies the shapes,
+and a local run verifies the numbers.** Said plainly because the distinction
+matters and is easy to let slide.
+
+A checkpoint whose digest no longer matches what its `provenance.json`
+recorded is refused with exit 3. That case is not a crash and not a bad input:
+the file opens, the tensors load, and the sequences would be accounted for by
+nothing. One flipped byte in the 6.6 MB file is caught.
+
+### What is not here
+
+One chain at a time. The published model conditions on every chain in an
+assembly, so a chain designed out of its complex ignores the interface that
+shaped it — which for an antibody or any binder is most of the problem. Nor is
+there position-fixing, residue-biasing, tied positions, or the soluble and
+side-chain variants of the model. The backbone is taken as given, errors
+included: missing density, a badly refined loop and coordinates from a
+prediction are all designed against as measured fact.
 
 ## How human an antibody looks
 
@@ -816,8 +939,10 @@ allowed set.
 ## What it will not do
 
 There is no fallback. A missing head is an error naming the files it looked
-for and the command to fetch one, and a missing folding engine is an error
-naming what it looked for rather than coordinates from something else. A sequence longer than the embedding model's
+for and the command to fetch one, a missing folding engine is an error naming
+what it looked for rather than coordinates from something else, and a missing
+design checkpoint is an error naming the file and the command to convert one
+rather than sequences from something that is not the model. A sequence longer than the embedding model's
 limit is refused for solubility, because that head pools over a single pass
 and pooling across windows is a different quantity than the one it was trained
 on — disorder windows instead, and says so in the output.

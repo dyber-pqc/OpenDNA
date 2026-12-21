@@ -434,6 +434,126 @@ pub fn write_humanness(run: &HumannessRun<'_>, output: &Path) -> Result<PathBuf>
     Ok(path)
 }
 
+/// What produced a `design` output file.
+///
+/// No head and no embedding model: the only thing that decides what these
+/// sequences are is which `ProteinMPNN` checkpoint produced them, so that is
+/// what this records -- the converted file, the published `.pt` it came from
+/// when that was written down, and whether that `.pt` is the one the port was
+/// checked against.
+///
+/// The seed and the temperature are here because they are the whole of the
+/// run's randomness. With the same checkpoint, the same structure, the same
+/// chain and the same seed, the designs are the same designs.
+pub struct DesignRun<'a> {
+    /// When the run started.
+    pub started: chrono::DateTime<chrono::Utc>,
+    /// How long it took.
+    pub elapsed: std::time::Duration,
+    /// The structure that was designed against.
+    pub input: &'a Path,
+    /// Its digest, hashed from the bytes that were read.
+    pub input_sha256: &'a str,
+    /// Which chain.
+    pub chain: &'a str,
+    /// How many residues were designed.
+    pub residues: usize,
+    /// How many residues that chain has in the file, which is larger when the
+    /// chain holds waters, ligands or modified residues.
+    pub residues_in_chain: usize,
+    /// Neighbours per residue in the graph, clamped to the chain length.
+    pub neighbours: usize,
+    /// The checkpoint that was loaded.
+    pub weights: &'a Path,
+    /// The published file it was converted from, if recorded.
+    pub weights_source: Option<&'a str>,
+    /// That file's digest, if recorded.
+    pub weights_source_sha256: Option<&'a str>,
+    /// Whether that digest is the checkpoint this port was written against.
+    pub weights_source_known: bool,
+    /// The sampling temperature.
+    pub temperature: f64,
+    /// The seed for the decoding orders and the draws.
+    pub seed: u64,
+    /// Where the designs were written.
+    pub output: &'a Path,
+    /// The rendered output, hashed into the manifest.
+    pub rendered: &'a str,
+    /// How many designs were produced.
+    pub designs: usize,
+    /// Each design's sequence recovery, in the order they were written.
+    pub recovery: Vec<f64>,
+}
+
+/// Render the manifest for a `design` run.
+pub fn render_design(run: &DesignRun<'_>) -> String {
+    let doc = json!({
+        "opendna_version": env!("CARGO_PKG_VERSION"),
+        "manifest_version": 1,
+        "task": "design",
+        "run": {
+            "started_utc": run.started.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            "seconds": (run.elapsed.as_millis() as f64) / 1000.0,
+            "arguments": std::env::args().skip(1).collect::<Vec<_>>(),
+            "temperature": run.temperature,
+            "greedy": run.temperature <= 0.0,
+            "seed": run.seed,
+        },
+        "input": {
+            "path": shown(run.input),
+            "sha256": run.input_sha256,
+            "chain": run.chain,
+            "residues_designed": run.residues,
+            "residues_in_chain": run.residues_in_chain,
+            "neighbours": run.neighbours,
+        },
+        "output": {
+            "path": shown(run.output),
+            "sha256": sha256(run.rendered.as_bytes()),
+            "bytes": run.rendered.len(),
+            "designs": run.designs,
+            "recovery": run.recovery.iter().map(|r| (r * 1e6).round() / 1e6).collect::<Vec<_>>(),
+        },
+        "model": {
+            "name": "ProteinMPNN",
+            "upstream": "https://github.com/dauparas/ProteinMPNN",
+            "licence": "MIT",
+            "checkpoint": shown(run.weights),
+            "source": run.weights_source,
+            "source_sha256": run.weights_source_sha256,
+            "source_is_the_checked_one": run.weights_source_known,
+        },
+        "model_covers": "backbone-conditioned sequence design. The model was trained to recover \
+                         native sequences from backbone coordinates; it was not trained, and is \
+                         not evaluated here, on whether its sequences fold.",
+        "limitations": [
+            "Nothing in this run says whether a designed sequence folds. There is no \
+             computational or experimental check of that anywhere in this repository.",
+            "Sequence recovery is agreement with the deposited sequence, which is one solution \
+             to this backbone rather than the solution. It is not a success rate.",
+            "Confidence is an uncalibrated mean log-probability. It ranks designs of the same \
+             backbone against each other and says nothing across backbones.",
+            "The backbone is taken as given, errors included. Missing density, a badly refined \
+             loop and coordinates from a prediction are all designed against as measured fact.",
+            "One chain at a time. The published model conditions on a whole assembly, so a chain \
+             designed out of its complex ignores the interface that shaped it.",
+            "The unknown residue X is taken off the table before each position is chosen, which \
+             is the reference's default. The recorded log-probabilities are unmasked.",
+        ],
+    });
+    format!("{}\n", serde_json::to_string_pretty(&doc).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}")))
+}
+
+/// Write the design manifest beside `output`.
+///
+/// # Errors
+/// If the file cannot be written, for the same reason as [`fn@write`].
+pub fn write_design(run: &DesignRun<'_>, output: &Path) -> Result<PathBuf> {
+    let path = path_for(output);
+    std::fs::write(&path, render_design(run)).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {

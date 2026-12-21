@@ -17,7 +17,7 @@
 use crate::{
     features::{radial_basis_block, relative_offsets},
     weights::{expected_tensors, DECODER_LAYERS, DECODER_MESSAGE_IN, ENCODER_LAYERS, HIDDEN},
-    Backbone, DesignError,
+    Backbone, DesignError, ALPHABET,
 };
 use candle_core::{DType, Device, Tensor};
 use candle_nn::{LayerNorm, Linear, Module};
@@ -30,6 +30,12 @@ use rand::{Rng, RngExt};
 /// another genuinely contributes a smaller update. Replacing it with an
 /// average would be reasonable and would not be this model.
 const MESSAGE_SCALE: f64 = 30.0;
+
+/// Index of the unknown residue `X` in [`ALPHABET`].
+///
+/// Derived rather than written down, so adding a letter to the alphabet cannot
+/// leave this pointing at a real amino acid.
+const UNKNOWN: usize = ALPHABET.len() - 1;
 
 /// Layer normalisation epsilon, matching `torch.nn.LayerNorm`'s default.
 const NORM_EPS: f64 = 1e-5;
@@ -476,6 +482,12 @@ impl Model {
     /// [`Model::score`] exactly, which is how the machinery here is checked
     /// against the parallel path.
     ///
+    /// Nothing is masked on the way through: `choose` sees the model's own
+    /// twenty-one log-probabilities, the unknown residue `X` included.
+    /// [`Model::design`] takes `X` off the table before choosing, which is
+    /// what the reference does by default; a caller driving this directly
+    /// decides for itself.
+    ///
     /// # Errors
     ///
     /// As [`Model::score`], plus [`DesignError::BadOrder`] if `choose` returns
@@ -605,7 +617,20 @@ impl Model {
         temperature: f64,
         rng: &mut impl Rng,
     ) -> Result<Design, DesignError> {
-        self.decode_with(backbone, order, |_, scored| {
+        self.decode_with(backbone, order, |_, raw| {
+            // The unknown residue is taken off the table before anything is
+            // chosen. The reference does this by default (`omit_AAs='X'`), so
+            // a design that matches what people actually run must do it too --
+            // and an `X` in a designed sequence is not something anyone can
+            // order from a synthesis house, so emitting one would be output
+            // that looks like an answer and is not.
+            //
+            // `Design::log_probs` still carries the model's own, unmasked
+            // numbers: this changes what gets chosen, not what was thought.
+            let mut usable = raw.to_vec();
+            usable[UNKNOWN] = f32::NEG_INFINITY;
+            let scored: &[f32] = &usable;
+
             if temperature <= 0.0 {
                 return most_likely(scored);
             }

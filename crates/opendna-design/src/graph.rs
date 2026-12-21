@@ -11,8 +11,8 @@
 //! `tests/graph.rs` rebuilds it for both committed structures and compares it
 //! index for index with what the reference produced.
 
-use crate::{virtual_cb, DesignError, BACKBONE_ATOMS, NEIGHBOURS};
-use opendna_core::{Structure, Vec3};
+use crate::{virtual_cb, DesignError, ALPHABET, BACKBONE_ATOMS, NEIGHBOURS};
+use opendna_core::{Residue, Structure, Vec3};
 
 /// Added inside the square root when taking a distance.
 ///
@@ -91,13 +91,8 @@ impl Backbone {
     /// [`DesignError::MissingAtom`] when a residue has an incomplete backbone,
     /// and [`DesignError::NoSuchChain`] when the structure has no such chain.
     pub fn from_structure(structure: &Structure, chain: &str) -> Result<Self, DesignError> {
-        let found = structure.chain(chain).ok_or_else(|| DesignError::NoSuchChain {
-            wanted: chain.to_string(),
-            found: structure.chains.iter().map(|c| c.id.clone()).collect(),
-        })?;
-
         let mut residues = Vec::new();
-        for (index, residue) in found.residues.iter().filter(|r| r.amino_acid().is_some()).enumerate() {
+        for (index, residue) in designable(structure, chain)?.enumerate() {
             let mut atoms = [Vec3 { x: 0.0, y: 0.0, z: 0.0 }; 4];
             for (slot, name) in BACKBONE_ATOMS.iter().enumerate() {
                 let atom = residue.atom(name).ok_or_else(|| DesignError::MissingAtom {
@@ -181,4 +176,50 @@ impl Backbone {
             })
             .collect()
     }
+}
+
+/// The residues of one chain that the model designs over.
+///
+/// Both [`Backbone::from_structure`] and [`native_sequence`] read a chain
+/// through this, so the backbone and the sequence are the same residues in the
+/// same order by construction. Written as two call sites of one filter rather
+/// than two filters that happen to match, because the failure of the second
+/// arrangement is a sequence quietly offset against its own coordinates.
+///
+/// # Errors
+///
+/// [`DesignError::NoSuchChain`] when the structure has no such chain.
+fn designable<'a>(
+    structure: &'a Structure,
+    chain: &str,
+) -> Result<impl Iterator<Item = &'a Residue>, DesignError> {
+    let found = structure.chain(chain).ok_or_else(|| DesignError::NoSuchChain {
+        wanted: chain.to_string(),
+        found: structure.chains.iter().map(|c| c.id.clone()).collect(),
+    })?;
+    Ok(found.residues.iter().filter(|r| r.amino_acid().is_some()))
+}
+
+/// The sequence already in a chain, as indices into [`ALPHABET`].
+///
+/// This is what was deposited, not what the model would choose. It is here so
+/// a design run can report how much of the original it recovered, which is the
+/// only check on a designed sequence that does not need a wet lab.
+///
+/// Every residue here is one of the twenty, so the alphabet's `X` is never
+/// reached: [`Residue::amino_acid`] returns nothing for a modified or
+/// non-standard residue, and [`designable`] has already dropped it. That drop
+/// is consistent between the sequence and the backbone -- they come from the
+/// same filter -- but it does mean a chain containing, say, selenomethionine
+/// is designed one residue shorter than the file's numbering suggests. A
+/// caller that cares should compare this length against the chain's own.
+///
+/// # Errors
+///
+/// [`DesignError::NoSuchChain`] when the structure has no such chain.
+pub fn native_sequence(structure: &Structure, chain: &str) -> Result<Vec<usize>, DesignError> {
+    Ok(designable(structure, chain)?
+        .filter_map(Residue::amino_acid)
+        .map(|acid| ALPHABET.find(acid.one_letter()).unwrap_or(ALPHABET.len() - 1))
+        .collect())
 }

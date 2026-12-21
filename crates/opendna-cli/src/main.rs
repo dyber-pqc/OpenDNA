@@ -21,6 +21,7 @@
 
 mod caid;
 mod checkpoint;
+mod design;
 mod exit;
 mod fold;
 mod humanness;
@@ -351,6 +352,73 @@ enum Command {
         /// every number in the file means.
         #[arg(long, short = 'o')]
         output: Option<PathBuf>,
+    },
+    /// Design sequences for a backbone with ProteinMPNN.
+    ///
+    /// The other commands take a sequence and say something about it. This
+    /// takes coordinates and says what sequence would fold into them, which is
+    /// the question protein engineering actually asks.
+    ///
+    /// The weights are not redistributed by OpenDNA. Fetch v_48_020.pt from
+    /// https://github.com/dauparas/ProteinMPNN (MIT) and convert it once with
+    /// scripts/convert_proteinmpnn.py. Without it this exits 3 naming the file
+    /// it looked for; there is no fallback, because a sequence from something
+    /// that is not the model would read exactly like one from the model.
+    ///
+    /// Nothing here says whether a design folds. Sequence recovery against the
+    /// deposited sequence is reported because it is the only check available
+    /// without a lab, and it is not a success rate.
+    ///
+    /// The global --models option says where to look for the checkpoint. The
+    /// global --offline, --device and --batch-tokens options have no effect:
+    /// nothing is downloaded, nothing is embedded, and the model runs on the
+    /// CPU.
+    Design {
+        /// Structure to design against -- PDB or mmCIF.
+        #[arg(long, short = 'i')]
+        input: PathBuf,
+        /// Which chain. Structures here usually have one, but designing the
+        /// wrong one silently is worse than asking.
+        #[arg(long, default_value = "A")]
+        chain: String,
+        /// The converted checkpoint. Defaults to
+        /// `<models>/proteinmpnn/v_48_020.safetensors`.
+        #[arg(long)]
+        weights: Option<PathBuf>,
+        /// How many sequences to produce.
+        #[arg(long, default_value_t = 8)]
+        designs: usize,
+        /// Sampling temperature. 0 takes the most likely residue at every
+        /// step instead of drawing one.
+        ///
+        /// That does not collapse the designs into one sequence. The decoding
+        /// order is still randomised per design, and the order decides what
+        /// each position gets to see, so greedy designs of the same backbone
+        /// still differ from each other -- reproducibly, for a given seed.
+        ///
+        /// The reference's own default is 0.1, which is low enough that the
+        /// designs resemble each other and high enough that they differ.
+        #[arg(long, default_value_t = 0.1)]
+        temperature: f64,
+        /// Seed for the decoding orders and the draws.
+        ///
+        /// The same seed, checkpoint, structure and chain give the same
+        /// designs. The decoding order is randomised per design because the
+        /// order decides what each position gets to see, so a fixed order
+        /// would make every design agree for reasons unrelated to the
+        /// backbone.
+        #[arg(long, default_value_t = 0)]
+        seed: u64,
+        /// Where to write. Omit for standard output.
+        #[arg(long, short = 'o')]
+        output: Option<PathBuf>,
+        /// How to render the designs.
+        ///
+        /// `fasta` is the file a synthesis order is built from. `json` carries
+        /// the per-position log-probabilities as well, which is what says
+        /// where the model was confident.
+        #[arg(long, value_enum, default_value_t = design::Shape::Fasta)]
+        format: design::Shape,
     },
     /// Report which external engines are installed, and optionally pin them.
     ///
@@ -743,6 +811,20 @@ fn run() -> Result<(), Failure> {
                 }
             };
             split::run(&input, &out_dir, cut).blame(Fault::Input).map(|_| ())
+        }
+        Command::Design { input, chain, weights, designs, temperature, seed, output, format } => {
+            design::run(&design::Request {
+                input,
+                chain,
+                weights,
+                models: dir.clone(),
+                designs,
+                temperature,
+                seed,
+                output,
+                shape: format,
+                manifest: global.manifest,
+            })
         }
         Command::Stage { to } => staging::stage(&dir, &to, EMBEDDER).blame(Fault::Install),
         Command::Selftest => {
