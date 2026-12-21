@@ -150,16 +150,39 @@ checks that the chain it returns is the sequence it was given, and records
 which engine ran. With none installed it raises `HeadMissing` naming what it
 looked for. There is no fallback.
 
+## Antibody humanness
+
+```python
+h = opendna.humanness({"trastuzumab_vh": seq}, "datasets/out/humanness/table.bin")
+h.identity("trastuzumab_vh")            # 0.554 at the medium threshold
+h.stretches("trastuzumab_vh")           # which stretches are unlike human
+h.frame                                 # one row per stretch
+```
+
+No model runs. Given the table, the answer is an exact count: cut the sequence
+into overlapping 9-mers and look each one up. So this returns a `Humanness`
+rather than a `Run` — there is no head, no device and no interval, because
+nothing was predicted.
+
+The rare stretches are the point, not the percentage. Nine overlapping windows
+over one unusual CDR are one finding, and a single "55% human" invites
+comparison with published OASis figures computed from different repertoires,
+which would be wrong. `all_windows=True` adds the per-window detail and
+`window_frame()` returns it; asking for that frame without having requested
+the detail raises, because an empty frame would read as "no windows found".
+
+```python
+h.donors                                # 141
+h.smallest_expressible_prevalence       # 0.0071 -- the floor on what a number can say
+```
+
+A threshold finer than the table can express is refused rather than reported.
+That is why the table was built with 141 donors and not 20: at 20, a "1% of
+donors" threshold would have meant "at least one donor".
+
 ## Not here yet
 
-`opendna humanness` has no Python path, and the reason is worth stating: it
-writes only a formatted table for a person to read, with no `--format json`
-and no `-o`. Wrapping it would mean parsing that table, and a binding that
-scrapes prose breaks the first time a column is widened. The honest fix is a
-machine-readable output mode on the command itself, and that is a change to
-the Rust tool rather than to this package.
-
-`split` and `merge` are also absent: they shuffle files, which pandas already
+`split` and `merge` are absent: they shuffle files, which pandas already
 does, except for `merge`'s refusal to join parts from different runs — that
 check is worth exposing and is not exposed.
 

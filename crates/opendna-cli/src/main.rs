@@ -336,6 +336,21 @@ enum Command {
         /// How many of the rarest windows to list per sequence.
         #[arg(long, default_value_t = 10, conflicts_with = "all_windows")]
         worst: usize,
+        /// How to render the result.
+        ///
+        /// `text` is the report for a person. `json` is the same measurement
+        /// with the caveats carried as a field, for a notebook or a pipeline
+        /// — the text report is not parseable and widening a column would
+        /// break anything that tried.
+        #[arg(long, value_enum, default_value_t = humanness::Shape::Text)]
+        format: humanness::Shape,
+        /// Where to write the JSON. Omit for standard output.
+        ///
+        /// With `--format json` and a path, a `.manifest.json` is written
+        /// beside it recording the table's digest, which is what pins what
+        /// every number in the file means.
+        #[arg(long, short = 'o')]
+        output: Option<PathBuf>,
     },
     /// Report which external engines are installed, and optionally pin them.
     ///
@@ -699,13 +714,16 @@ fn run() -> Result<(), Failure> {
             check,
             manifest: global.manifest,
         }),
-        Command::Humanness { input, table, stringency, all_windows, worst } => {
+        Command::Humanness { input, table, stringency, all_windows, worst, format, output } => {
             humanness::run(&humanness::Request {
                 input,
                 table,
                 stringency: stringency.into(),
                 all_windows,
                 worst,
+                shape: format,
+                output,
+                manifest: global.manifest,
             })
         }
         Command::Merge { inputs, output, allow_unverified } => {

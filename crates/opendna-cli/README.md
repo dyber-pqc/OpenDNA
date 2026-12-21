@@ -734,6 +734,28 @@ described above. Vina and openmm are listed so an installation can be checked
 and pinned before the commands that use them exist; the order those arrive in
 is in [docs/ROADMAP.md](../../docs/ROADMAP.md).
 
+## Humanness, as data
+
+`--format json` writes the same measurement the text report prints, with the
+caveats carried as a field rather than printed under a table. The text report
+is for a person and nothing parses it, so `--output` is refused without
+`--format json` rather than producing a file something would then try to read.
+
+```bash
+opendna humanness -i antibodies.fasta -t table.bin --format json -o scores.json
+```
+
+With a path it writes `scores.manifest.json` beside it, recording the table's
+digest, its donor count and the smallest prevalence it can express. The digest
+is computed even though the table was already read: a manifest naming a path
+and not a digest records which file was opened, not which table was used.
+
+`identity` is null, not zero, where a threshold could not be evaluated. Zero
+would say the sequence looks unlike a human antibody, and that is not what was
+measured. Per-window detail follows `--all-windows` as it does in the text
+report, and the file states which it is, so a reader cannot mistake "not asked
+for" for "none found".
+
 ## Licences travel with the weights
 
 Three heads are Apache-2.0. The solubility head is not: it is trained on eSOL,

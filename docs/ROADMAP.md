@@ -183,13 +183,19 @@ checking. `fold()` returns the written structures and the engine manifest
 behind each. 23 tests, all passing against a release build and the real
 weights.
 
-What is not wrapped, and why: `opendna humanness` writes only a formatted
-table for a person to read — no `--format json`, no `-o` — so a binding would
-have to scrape prose, and would break the first time a column was widened. The
-fix is a machine-readable output mode on the command itself, which is the next
-piece of work on this tranche and is a change to the Rust tool rather than to
-the package. `split` and `merge` are absent too; `merge`'s refusal to join
-parts from different runs is the part of them worth exposing.
+`opendna humanness` now has `--format json` and `-o`, which it did not when
+the package was first written — it printed only a table for a person to read,
+and a binding would have had to scrape prose. The JSON carries the same
+caveats the text report prints under its table, because a machine-readable
+path that dropped them would be the same numbers with the part that says what
+they mean removed. With a path it writes a manifest recording the table's
+digest, its donor count and the smallest prevalence it can express, which is
+what pins the meaning of every number in the file. `humanness()` wraps it and
+returns a `Humanness`, deliberately not a `Run`: nothing was predicted, so
+there is no head, no device and no interval to carry.
+
+`split` and `merge` are still absent; `merge`'s refusal to join parts from
+different runs is the part of them worth exposing.
 
 **2. An external-engine adapter. Done.** `crates/opendna-engine` discovers an
 installed engine, identifies it by the version string it prints and the digest

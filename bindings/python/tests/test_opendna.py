@@ -238,3 +238,112 @@ def test_the_task_wrappers_agree_with_predict():
     direct = opendna.predict("burial", {"u": UBIQUITIN}, models=models_dir())
     wrapped = opendna.burial({"u": UBIQUITIN}, models=models_dir())
     assert [r["accessibility"] for r in direct.rows] == [r["accessibility"] for r in wrapped.rows]
+
+
+# --- Humanness --------------------------------------------------------------
+
+
+def humanness_table() -> Path | None:
+    """The prevalence table, if it has been built."""
+    for path in (
+        Path(os.environ.get("OPENDNA_HUMANNESS_TABLE", "nonexistent")),
+        Path(__file__).resolve().parents[3] / "datasets" / "out" / "humanness" / "table.bin",
+    ):
+        if path.is_file():
+            return path
+    return None
+
+
+needs_table = pytest.mark.skipif(
+    humanness_table() is None, reason="no humanness prevalence table built"
+)
+
+# Trastuzumab's heavy chain: humanised, so its grafted murine CDRs are exactly
+# the stretches this measure should find unlike human repertoires.
+TRASTUZUMAB_VH = (
+    "EVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVARIYPTNGYTRYADSVKGRFTISADTS"
+    "KNTAYLQMNSLRAEDTAVYYCSRWGGDGFYAMDYWGQGTLVTVSS"
+)
+
+
+def test_a_humanness_result_is_not_a_run():
+    """Nothing was predicted, so it must not carry a head, a device or an
+    interval the way a prediction does."""
+    assert not hasattr(opendna.Humanness(results=[], stringency="medium"), "device")
+    assert not hasattr(opendna.Humanness(results=[], stringency="medium"), "build")
+
+
+def test_window_detail_that_was_not_requested_raises_rather_than_empty():
+    """An empty frame would read as 'no windows found', which is a different
+    claim from 'you did not ask for them'."""
+    result = opendna.Humanness(results=[{"name": "a"}], stringency="medium", windows_included=False)
+    with pytest.raises(opendna.OpenDnaError) as caught:
+        result.window_frame()
+    assert "all_windows=True" in str(caught.value)
+
+
+def test_an_identity_that_could_not_be_evaluated_stays_none():
+    result = opendna.Humanness(
+        results=[{"name": "a", "identity": None}], stringency="loose"
+    )
+    assert result.identity("a") is None
+    with pytest.raises(KeyError):
+        result.identity("absent")
+
+
+def test_the_citation_says_no_model_ran():
+    result = opendna.Humanness(
+        results=[], stringency="medium", table={"donors": 141}, limitations=["shallow donors"]
+    )
+    cited = result.cite()
+    assert "No model was run" in cited
+    assert "141 donors" in cited
+    assert "shallow donors" in cited
+
+
+@needs_table
+def test_humanness_finds_the_grafted_cdrs_of_a_humanised_antibody():
+    """The measure's whole claim: it says which stretches are unlike human
+    repertoires. On a humanised antibody those are the grafted murine CDRs."""
+    result = opendna.humanness({"trastuzumab_vh": TRASTUZUMAB_VH}, humanness_table())
+    assert len(result) == 1
+    assert result.donors == 141
+    # 141 donors, so the floor is 1/141 and a 1% threshold would be a lie.
+    assert abs(result.smallest_expressible_prevalence - 1 / 141) < 1e-6
+    stretches = result.stretches("trastuzumab_vh")
+    assert stretches, "a humanised antibody has stretches unlike human repertoires"
+    # CDR1 and CDR2 sit in the first half of the variable domain.
+    assert any(s["residue_start"] < 70 for s in stretches)
+    # The caveats have to arrive with the numbers, not be looked up later.
+    assert any("count, not a prediction" in limit for limit in result.limitations)
+
+
+@needs_table
+def test_humanness_windows_arrive_only_when_asked_for():
+    without = opendna.humanness({"ab": TRASTUZUMAB_VH}, humanness_table())
+    assert not without.windows_included
+    withal = opendna.humanness({"ab": TRASTUZUMAB_VH}, humanness_table(), all_windows=True)
+    assert withal.windows_included
+    pytest.importorskip("pandas")
+    frame = withal.window_frame()
+    assert {"name", "start", "peptide", "prevalence"} <= set(frame.columns)
+    assert frame.attrs["opendna"]["measure"] == "humanness"
+
+
+@needs_table
+def test_every_threshold_is_expressible_against_this_table():
+    """The reason the table was built with 141 donors rather than 20.
+
+    With n donors the smallest non-zero prevalence is 1/n, so a threshold
+    below that would mean "at least one donor" while being reported as a
+    percentage. At 141 the floor is 0.71% and the loosest threshold is 1%, so
+    all three mean what they say. A table small enough to break that is
+    refused, which is covered on the Rust side where a table can be built with
+    three donors.
+    """
+    for stringency in ("loose", "medium", "strict"):
+        result = opendna.humanness(
+            {"ab": TRASTUZUMAB_VH}, humanness_table(), stringency=stringency
+        )
+        assert result.smallest_expressible_prevalence <= 0.01
+        assert result.identity("ab") is not None, f"{stringency} should be evaluable"

@@ -324,6 +324,104 @@ pub fn write_fold(run: &FoldRun<'_>, output: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// What produced a `humanness` table.
+///
+/// There is no head here and no embedding model, because nothing is predicted:
+/// the measure is a lookup against a prevalence table. So this manifest records
+/// the table instead, which is the only thing that decides what the numbers
+/// mean.
+pub struct HumannessRun<'a> {
+    /// When the run started.
+    pub started: chrono::DateTime<chrono::Utc>,
+    /// How long it took.
+    pub elapsed: std::time::Duration,
+    /// The sequences that were scored.
+    pub input: Input<'a>,
+    /// Where the prevalence table came from.
+    pub table: &'a Path,
+    /// The table's digest, so a later run can be shown to have used the same
+    /// one.
+    pub table_sha256: &'a str,
+    /// How many donors it counts.
+    pub donors: u32,
+    /// How many peptides it holds.
+    pub peptides: usize,
+    /// Which threshold the reported identity was computed at.
+    pub stringency: &'a str,
+    /// Where the table was written, if anywhere.
+    pub output: Option<&'a Path>,
+    /// The rendered output, hashed into the manifest.
+    pub rendered: &'a str,
+    /// How many sequences were scored.
+    pub rows: usize,
+}
+
+/// Render the manifest for a `humanness` run.
+pub fn render_humanness(run: &HumannessRun<'_>) -> String {
+    let smallest = if run.donors == 0 { 0.0 } else { 1.0 / f64::from(run.donors) };
+    let doc = json!({
+        "opendna_version": env!("CARGO_PKG_VERSION"),
+        "manifest_version": 1,
+        "task": "humanness",
+        "run": {
+            "started_utc": run.started.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            "seconds": (run.elapsed.as_millis() as f64) / 1000.0,
+            "arguments": std::env::args().skip(1).collect::<Vec<_>>(),
+            "stringency": run.stringency,
+        },
+        "input": {
+            "path": run.input.label.replace('\\', "/"),
+            "sha256": sha256(run.input.bytes),
+            "bytes": run.input.bytes.len(),
+            "sequences": run.input.sequences,
+            "residues": run.input.residues,
+        },
+        "table": {
+            "path": shown(run.table),
+            "sha256": run.table_sha256,
+            "donors": run.donors,
+            "peptides": run.peptides,
+            // The floor on what a prevalence can say. A threshold finer than
+            // this is refused rather than reported, and a reader of the
+            // manifest should be able to check that for themselves.
+            "smallest_expressible_prevalence": (smallest * 1e6).round() / 1e6,
+        },
+        "output": run.output.map(|p| json!({
+            "path": shown(p),
+            "sha256": sha256(run.rendered.as_bytes()),
+            "bytes": run.rendered.len(),
+            "rows": run.rows,
+        })),
+        "model": serde_json::Value::Null,
+        "model_covers": "none. Nothing was trained and nothing was predicted: every number here \
+                         is a count of donors in the table named above.",
+        "limitations": [
+            "Prevalence is the fraction of the table's donors whose repertoire contains that \
+             exact peptide. It is a count, not a prediction, so there is no accuracy to quote \
+             and no uncertainty to report.",
+            "A low prevalence means the peptide was not seen in those donors' sampled sequences, \
+             not that no human has it.",
+            "A high prevalence means the peptide occurs in human repertoires, not that an \
+             antibody carrying it is safe or non-immunogenic.",
+            "The table's donor units are shallow, so every prevalence is biased down and these \
+             scores are not comparable with published OASis values.",
+            "Heavy chains only. Light chains have their own germline repertoire and are not \
+             covered.",
+        ],
+    });
+    format!("{}\n", serde_json::to_string_pretty(&doc).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}")))
+}
+
+/// Write the humanness manifest beside `output`.
+///
+/// # Errors
+/// If the file cannot be written, for the same reason as [`fn@write`].
+pub fn write_humanness(run: &HumannessRun<'_>, output: &Path) -> Result<PathBuf> {
+    let path = path_for(output);
+    std::fs::write(&path, render_humanness(run)).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {

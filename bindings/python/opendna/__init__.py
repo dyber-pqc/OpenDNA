@@ -59,6 +59,8 @@ __all__ = [
     "solubility",
     "stability",
     "fold",
+    "humanness",
+    "Humanness",
     "installed",
     "models",
     "selftest",
@@ -166,6 +168,148 @@ class Structure:
 
     def __repr__(self) -> str:
         return f"<Structure {self.name} from {self.engine or 'an unrecorded engine'}>"
+
+
+@dataclass
+class Humanness:
+    """How often each peptide of a sequence occurs in human repertoires.
+
+    Not a prediction and not a `Run`: no model ran and nothing was estimated,
+    so there is no head, no device and no interval. Every number is a count of
+    donors in the table named here, and the table is the whole of what decides
+    what the numbers mean.
+    """
+
+    #: One entry per sequence: identity, rare stretches, and windows if asked.
+    results: list[dict[str, Any]]
+    #: Which threshold the identity was computed at.
+    stringency: str
+    #: The table: donors, peptides, and the smallest prevalence it can express.
+    table: dict[str, Any] = field(default_factory=dict)
+    #: Whether per-window detail was requested and is present.
+    windows_included: bool = False
+    #: What a count of donors does and does not say. Carried, not optional.
+    limitations: list[str] = field(default_factory=list)
+    #: The run manifest, when the result was written to a file.
+    manifest: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def donors(self) -> int:
+        """How many donors the table counts.
+
+        A table of n donors can express n+1 prevalences, so this is the bound
+        on what any threshold here can mean.
+        """
+        return int(self.table.get("donors", 0))
+
+    @property
+    def smallest_expressible_prevalence(self) -> float:
+        """The floor on what a prevalence can say, which is 1/donors.
+
+        A threshold finer than this is refused by the tool rather than
+        reported, because it would be a number nothing measured.
+        """
+        return float(self.table.get("smallest_expressible_prevalence", 0.0))
+
+    def identity(self, name: str) -> float | None:
+        """The fraction of windows at or above the threshold, for one sequence.
+
+        `None` where it could not be evaluated, which is not zero: zero would
+        say the sequence looks unlike a human antibody, and that is not what
+        was measured.
+        """
+        for result in self.results:
+            if result.get("name") == name:
+                return result.get("identity")
+        raise KeyError(name)
+
+    def stretches(self, name: str) -> list[dict[str, Any]]:
+        """The runs of consecutive windows below the threshold.
+
+        These are the answer the measure can give: which stretches of the
+        sequence are unlike anything in the table, and therefore where a
+        humanising mutation goes. A single percentage is not.
+        """
+        for result in self.results:
+            if result.get("name") == name:
+                return result.get("rare_stretches", [])
+        raise KeyError(name)
+
+    @property
+    def frame(self):
+        """The rare stretches as a pandas `DataFrame`, one row per stretch.
+
+        Not the windows: nine overlapping windows over one unusual CDR are one
+        finding, and a frame of windows reports it nine times at the same
+        floor. `window_frame()` is there when the per-window detail is what is
+        wanted.
+        """
+        rows = []
+        for result in self.results:
+            for stretch in result.get("rare_stretches", []):
+                rows.append({"name": result.get("name"), **stretch})
+        return self._frame(rows)
+
+    def window_frame(self):
+        """Every scored window, one row each.
+
+        Needs `all_windows=True` on the call, and raises rather than returning
+        an empty frame if it was not asked for — an empty frame here would read
+        as "no windows", which is a different claim.
+        """
+        if not self.windows_included:
+            raise OpenDnaError(
+                "per-window detail was not requested. Pass all_windows=True. "
+                "An empty frame here would read as 'no windows found', which is "
+                "not what happened."
+            )
+        rows = []
+        for result in self.results:
+            for window in result.get("windows") or []:
+                rows.append({"name": result.get("name"), **window})
+        return self._frame(rows)
+
+    def _frame(self, rows: list[dict[str, Any]]):
+        try:
+            import pandas
+        except ImportError as error:  # pragma: no cover - environment-dependent
+            raise OpenDnaError(
+                "pandas is not installed. `pip install pandas`, or use `.results`."
+            ) from error
+        frame = pandas.DataFrame(rows)
+        frame.attrs["opendna"] = {
+            "measure": "humanness",
+            "stringency": self.stringency,
+            "table": self.table,
+            "limitations": list(self.limitations),
+            "manifest": self.manifest,
+            "citation": self.cite(),
+        }
+        return frame
+
+    def cite(self) -> str:
+        """What a methods section has to say about this measurement."""
+        out = (
+            f"9-mer human peptide prevalence (OASis, Prihoda et al. 2022) against a "
+            f"table of {self.donors} donors, reported at the {self.stringency} threshold"
+        )
+        digest = (self.manifest.get("table") or {}).get("sha256")
+        if digest:
+            out += f", table sha256 {digest[:16]}"
+        out += (
+            ".\n\nNo model was run: every value is a count of donors whose repertoire "
+            "contains that exact peptide."
+        )
+        if self.limitations:
+            out += "\n\nStated limitations:\n"
+            out += "\n".join(f"  - {limitation}" for limitation in self.limitations)
+        return out
+
+    def __len__(self) -> int:
+        return len(self.results)
+
+    def __repr__(self) -> str:
+        return f"<Humanness: {len(self.results)} sequences against {self.donors} donors at the {self.stringency} threshold>"
 
 
 @dataclass
@@ -509,6 +653,64 @@ def fold(
             )
             break
     return structures
+
+
+def humanness(
+    sequences: Mapping[str, str] | Iterable[tuple[str, str]],
+    table: str | os.PathLike[str],
+    *,
+    stringency: str = "medium",
+    all_windows: bool = False,
+) -> Humanness:
+    """Score how often each 9-residue peptide occurs in human repertoires.
+
+    No model runs. Given the prevalence table, the answer is an exact count:
+    cut the sequence into overlapping 9-mers and look each one up. So there is
+    no accuracy to quote and no uncertainty to report, and the result is a
+    `Humanness` rather than a `Run` to keep that distinction visible.
+
+    `table` is built by `opendna-data build humanness`. `stringency` is
+    `loose`, `medium` or `strict`; a threshold finer than the table can express
+    is refused rather than reported, because from n donors the smallest
+    non-zero prevalence is 1/n.
+
+    `all_windows` adds the per-window detail, which is the bulk of the output
+    for a batch. Without it you get the rare stretches, which is the question
+    the measure can actually answer: which parts of this are unlike anything
+    human.
+    """
+    with tempfile.TemporaryDirectory(prefix="opendna-humanness-") as work:
+        work_dir = Path(work)
+        fasta = work_dir / "input.fasta"
+        fasta.write_text(_fasta(sequences), encoding="utf-8")
+        output = work_dir / "out.json"
+        args = [
+            "humanness",
+            "-i",
+            str(fasta),
+            "-t",
+            str(table),
+            "--stringency",
+            stringency,
+            "--format",
+            "json",
+            "-o",
+            str(output),
+        ]
+        if all_windows:
+            args.append("--all-windows")
+        _run(args)
+        document = json.loads(output.read_text(encoding="utf-8"))
+        manifest = _manifest_beside(output)
+
+    return Humanness(
+        results=document.get("results", []),
+        stringency=document.get("stringency", stringency),
+        table=document.get("table", {}),
+        windows_included=bool(document.get("windows_included")),
+        limitations=document.get("limitations", []),
+        manifest=manifest,
+    )
 
 
 def installed(*, models_dir: str | os.PathLike[str] | None = None) -> list[Head]:
