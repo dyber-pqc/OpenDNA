@@ -1004,12 +1004,36 @@ escape. So the plan distinguishes:</p>
 <h3 id="order-of-work">Order of work<a class="headerlink" href="#order-of-work" title="Permanent link">&para;</a></h3>
 <p>Each tranche is shippable on its own, and each later one depends on an earlier
 one rather than on all of them.</p>
-<p><strong>1. Python bindings.</strong> The notebook integration from the list. A package
-wrapping the command-line tool, returning per-residue results as data frames
-with the run manifest attached, so a notebook cannot lose the provenance the
-CSV carries. Fits the local-only premise exactly and makes the four existing
-heads reachable from where this audience works. Smallest item on the list and
-first because everything after it is easier to demonstrate from a notebook.</p>
+<p><strong>1. Python bindings. Done.</strong> <code>bindings/python</code> is a pure-Python package
+driving the command-line tool, so it inherits the exit-code contract, the
+weight verification and the run manifest rather than reimplementing them. A
+compiled extension would have meant a wheel per platform and a second code path
+to keep honest, for the same four predictions.</p>
+<p>The provenance is the point. Every <code>Run</code> carries its manifest, its limitations
+and the head's licence, <code>cite()</code> prints what a methods section needs, and
+<code>Run.frame</code> writes all of it into <code>frame.attrs["opendna"]</code> — because what gets
+passed to the next function is the frame, not the <code>Run</code>, and <code>attrs</code> is the one
+thing pandas preserves across a copy. A result whose manifest the tool did not
+write is refused rather than returned bare, and there is no flag for turning
+that off.</p>
+<p><code>installed()</code> answers "which heads, which digests" as data, by reading the
+lockfile <code>opendna models --lock</code> writes; <code>models()</code> still returns the prose
+report unparsed, because parsing prose into a promise is how a check stops
+checking. <code>fold()</code> returns the written structures and the engine manifest
+behind each. 23 tests, all passing against a release build and the real
+weights.</p>
+<p><code>opendna humanness</code> now has <code>--format json</code> and <code>-o</code>, which it did not when
+the package was first written — it printed only a table for a person to read,
+and a binding would have had to scrape prose. The JSON carries the same
+caveats the text report prints under its table, because a machine-readable
+path that dropped them would be the same numbers with the part that says what
+they mean removed. With a path it writes a manifest recording the table's
+digest, its donor count and the smallest prevalence it can express, which is
+what pins the meaning of every number in the file. <code>humanness()</code> wraps it and
+returns a <code>Humanness</code>, deliberately not a <code>Run</code>: nothing was predicted, so
+there is no head, no device and no interval to carry.</p>
+<p><code>split</code> and <code>merge</code> are still absent; <code>merge</code>'s refusal to join parts from
+different runs is the part of them worth exposing.</p>
 <p><strong>2. An external-engine adapter. Done.</strong> <code>crates/opendna-engine</code> discovers an
 installed engine, identifies it by the version string it prints and the digest
 of the file that would run, and pins it in an <code>engines.lock</code> the way
