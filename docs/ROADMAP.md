@@ -24,9 +24,28 @@ release candidate rather than a release is below.
 In order. Each is a thing that is currently unknown or unfinished, not a
 feature.
 
-- **Produce the artefacts at all.** The release workflow has never run. The
-  tag that triggers it is its first test, and no installer has ever been built
-  on macOS or Linux.
+- **Publish the model weights.** First, because without them none of the rest
+  of this product does anything. The README quickstart tells a new user to run
+  `hf download dyber-pqc/opendna-disorder`, and that repository does not answer
+  an anonymous request; the `dyber-pqc` account lists no `opendna-*` model or
+  dataset publicly. So the installers below can be downloaded today and cannot
+  produce a single prediction, and the desktop application reduces to a
+  structure viewer. `scripts/publish_hf.py` is the tool for it: `--upload`,
+  then `--public`, which asks for confirmation because it cannot be undone for
+  anything already fetched. Until it is done, every accuracy figure in this
+  repository describes weights nobody else can obtain.
+
+  The four `.safetensors` files are also gitignored, so they exist in exactly
+  one place: a working copy. Publishing them is the backup as well as the
+  release.
+
+- **Install and run the artefacts, not just build them.** The release workflow
+  has run. The `v0.6.0-rc1` tag built eleven assets on 2026-11-16 — desktop
+  installers produced on `ubuntu-22.04`, `macos-latest` and `windows-latest`,
+  plus command-line archives for four targets — and all eight jobs succeeded.
+  What has not happened is anybody installing one. The `.dmg`, `.AppImage`,
+  `.deb` and `.rpm` exist as artefacts and have never been opened on a
+  machine. A build that compiles is not an installer that runs.
 - **Signed installers.** The pipeline is wired for all of it and uses
   whichever credentials exist, so what is left is buying them: an Apple
   Developer account for notarization and a Windows code-signing certificate,

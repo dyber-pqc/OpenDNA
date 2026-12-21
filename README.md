@@ -55,6 +55,13 @@ hf download dyber-pqc/opendna-disorder --local-dir models
 export OPENDNA_MODELS=$PWD/models
 ```
 
+> **Not yet, as of this tag.** That download does not work: the weights have
+> not been made public, so the command above fails and nothing can predict. It
+> is the first item in [the roadmap](docs/ROADMAP.md). Until it is done, the
+> only way to get heads is to build them yourself from `datasets/` and
+> `training/`, and the only thing the installers do is view structures. Said
+> here rather than left for you to discover.
+
 Check that this machine reproduces the numbers the heads were published with:
 
 ```bash

@@ -42,13 +42,22 @@ cargo run --release -p opendna-train -- train --task stability
 
 See [training/README.md](../training/README.md) for GPU setup and options.
 
-## Published repositories
+## Repositories, once they are published
+
+**None of these is public yet.** The links below are where each will live and
+what `scripts/publish_hf.py` is configured to write to; right now they do not
+answer an anonymous request, so every `hf download` in this file fails. This
+is the first item in [the roadmap](../docs/ROADMAP.md). The table is kept
+because the names are the contract — the script, the model cards and the
+quickstart all assume them — but do not read it as a list of things you can
+fetch today.
 
 | Task | Model | Dataset |
 |---|---|---|
 | Stability (ΔΔG) | [`dyber-pqc/opendna-stability`](https://huggingface.co/dyber-pqc/opendna-stability) | [`datasets/dyber-pqc/opendna-stability`](https://huggingface.co/datasets/dyber-pqc/opendna-stability) |
 | Solubility | [`dyber-pqc/opendna-solubility`](https://huggingface.co/dyber-pqc/opendna-solubility) | [`datasets/dyber-pqc/opendna-solubility`](https://huggingface.co/datasets/dyber-pqc/opendna-solubility) |
 | Disorder | [`dyber-pqc/opendna-disorder`](https://huggingface.co/dyber-pqc/opendna-disorder) | [`datasets/dyber-pqc/opendna-disorder`](https://huggingface.co/datasets/dyber-pqc/opendna-disorder) |
+| Accessibility (burial) | [`dyber-pqc/opendna-burial`](https://huggingface.co/dyber-pqc/opendna-burial) | [`datasets/dyber-pqc/opendna-burial`](https://huggingface.co/datasets/dyber-pqc/opendna-burial) |
 | — (no head yet) | — | [`datasets/dyber-pqc/opendna-structures`](https://huggingface.co/datasets/dyber-pqc/opendna-structures) |
 
 A model repository holds `<task>.safetensors`, `<task>.metadata.json`,

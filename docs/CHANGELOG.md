@@ -15,10 +15,21 @@ replaced the Python backend and the React front end with Rust. Most of what
 `v0.5.x` advertised no longer exists. Read the removals before upgrading.
 
 A release candidate rather than a release because of what has not been
-exercised: this tag is the first thing the release workflow has ever built, the
-macOS and Linux installers have never been produced on any machine, and the
-installers are unsigned. The command-line tool is the part that has been
+exercised. The release workflow did build this tag — eleven assets, with
+desktop installers produced on Linux, macOS and Windows — but producing an
+installer is not the same as installing it, and none of them has been opened
+on a machine. They are also unsigned, so Windows SmartScreen and macOS
+Gatekeeper will both object. The command-line tool is the part that has been
 measured and tested.
+
+**The trained heads are not published yet.** The quickstart tells you to fetch
+them from Hugging Face and that fetch does not currently work, so this tag
+predicts nothing until they are up. The alternative is to build them yourself,
+which means `datasets/` first and then `training/`. Both are documented and
+reproducible from a seed, and a head trains in minutes because the language
+model is frozen — but you pay for the datasets and the embedding caches
+before you get there, and the upstream downloads are gigabytes. It is a real
+path, not a quick one. Most people should wait for the weights.
 
 The desktop application reports version `0.6.0` rather than `0.6.0-rc1`. The
 MSI bundler requires a pre-release identifier to be numeric, so `rc1` would
