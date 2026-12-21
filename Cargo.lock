@@ -2411,6 +2411,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "opendna-design"
+version = "0.6.0-rc1"
+dependencies = [
+ "opendna-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "opendna-engine"
 version = "0.6.0-rc1"
 dependencies = [

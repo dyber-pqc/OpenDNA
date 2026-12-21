@@ -313,10 +313,47 @@ viscosity and expression are separate measurements with separate data. The
 table's own caveat is that its donor units are shallow, so every prevalence is
 biased down and its scores are **not** comparable with published OASis values.
 
-**5. Sequence design.** ProteinMPNN is small enough to port honestly — on the
-order of a million parameters, published under a permissive licence — and
+**5. Sequence design. Started; the model is not implemented.** ProteinMPNN is
+small enough to port honestly — 1,660,485 parameters, MIT licensed — and
 inverse folding is a real capability rather than a wrapper. It needs a backbone
 as input, which tranche 3 now produces.
+
+What exists is `crates/opendna-design`: the specification, read out of the
+reference implementation rather than guessed, and the backbone geometry it
+applies to. **Nothing designs a sequence yet.** The featurisation, the three
+encoder layers, the three decoder layers and the autoregressive sampler are all
+still to write.
+
+That order was deliberate. A port of somebody else's trained model is only
+worth having if it reproduces that model, so the first thing built was the
+thing that can prove it does.
+`scripts/gen_proteinmpnn_reference.py` runs the reference on committed
+backbones with coordinate noise off and a fixed decoding order, and writes what
+it saw to `crates/opendna-design/tests/data/proteinmpnn_reference.json`. The
+tests read that file, so they need no Python and run in CI.
+
+The fixture was checked against the outside world before anything was pinned to
+it: it recovers **56.5%** of crambin's native sequence and **60.5%** of
+ubiquitin's from the backbone alone, against a published median around 45–52%.
+Wrong weights or a mistaken featurisation would land near 5%, so it is
+measuring the model it claims to. Crambin is 46 residues and ubiquitin 76,
+which puts fixtures either side of the 48-neighbour clamp — that clamp is a
+branch, and an untested branch in a neighbour list is a wrong model that still
+produces numbers.
+
+Two things worth knowing before the rest is written. The 25 atom-pair
+distances are *ordered*: `Ca-N` and `N-Ca` are different features, because a
+pair is gathered against the first atom's neighbour list and neighbours are not
+symmetric — read as an unordered set it halves to 15 and the edge vector comes
+out 240 wide where the weights expect 400. And the radial basis centres span
+`[2, 22] Å` stepping by `(max-min)/(count-1)` while their width is
+`(max-min)/count`, so centres and width do not quite line up; that is what the
+reference does, and reproducing the model means reproducing it rather than
+correcting it.
+
+The weights are not redistributed here. `v_48_020.pt` comes from the reference
+repository, and both scripts check its SHA-256 rather than trusting a file that
+happens to be in the right place.
 
 **6. Docking, integrated.** AutoDock Vina through the adapter. A scoring
 function and a conformational search written here would be a worse Vina.

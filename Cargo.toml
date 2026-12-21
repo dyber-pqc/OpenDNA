@@ -8,6 +8,7 @@ members = [
     "crates/opendna-engine",
     "crates/opendna-ml",
     "crates/opendna-hal",
+    "crates/opendna-design",
     "crates/opendna-cli",
 ]
 # No excludes: each other workspace (app, datasets, training) sits in its own
