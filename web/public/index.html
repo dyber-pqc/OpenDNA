@@ -50,9 +50,41 @@ nav{border-bottom:1px solid var(--rule);background:var(--paper)}
 .nav-links a{color:var(--muted)}
 .nav-links a:hover{color:var(--ink);text-decoration:none}
 
-header{padding:84px 0 70px;border-bottom:1px solid var(--rule)}
-.hero{display:grid;grid-template-columns:1fr 168px;gap:52px;align-items:start}
-.hero-mark{width:168px;height:168px;margin-top:8px}
+header{padding:72px 0 64px;border-bottom:1px solid var(--rule)}
+.hero{display:grid;grid-template-columns:1fr 380px;gap:48px;align-items:center}
+.hero-text{min-width:0}
+
+/* The helix is a control, not an illustration: it gets a focus ring, a
+   legend and a readout line, and it says what it is showing. */
+.helix-fig{margin:0;min-width:0}
+#helix{
+  width:100%;max-width:380px;height:480px;display:block;cursor:grab;
+  touch-action:pan-y;border-radius:3px;outline-offset:3px;
+}
+#helix:focus-visible{outline:2px solid var(--accent)}
+.legend{display:flex;gap:0;margin-top:10px;border:1px solid var(--rule);border-radius:3px;overflow:hidden;max-width:380px}
+.legend button{
+  flex:1;appearance:none;background:transparent;border:0;border-right:1px solid var(--rule);
+  padding:7px 4px;font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--muted);cursor:pointer;transition:background .13s,color .13s;
+}
+.legend button:last-child{border-right:0}
+.legend button:hover{color:var(--ink)}
+.legend button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.readout{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;min-height:22px;
+  font-family:var(--mono);font-size:11.5px;color:var(--muted);max-width:380px;
+}
+.ro-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.ro-pos{color:var(--ink);font-weight:500}
+.ro-aa b{color:var(--accent)}
+.ro-val{color:var(--faint)}
+.ro-hint{color:var(--faint);font-style:normal}
+.helix-fig figcaption{
+  margin-top:14px;font-size:12.5px;line-height:1.55;color:var(--faint);max-width:380px;
+  font-family:var(--sans);
+}
+.helix-fig figcaption strong{color:var(--muted);font-weight:600}
 h1{font-size:clamp(3rem,9vw,5.2rem);font-weight:500;letter-spacing:-0.035em}
 .byline{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);margin:16px 0 0}
 .lede{font-family:var(--serif);font-size:clamp(1.2rem,2.6vw,1.5rem);line-height:1.45;color:var(--muted);margin:26px 0 0;max-width:31ch}
@@ -131,8 +163,9 @@ footer{padding:56px 0 72px;color:var(--faint);font-size:14px}
 .foot-note{margin-top:26px;max-width:64ch;line-height:1.65;font-size:14px}
 
 @media (max-width:760px){
-  .hero{grid-template-columns:1fr;gap:26px}
-  .hero-mark{width:108px;height:108px;order:-1;margin:0}
+  .hero{grid-template-columns:1fr;gap:34px}
+  #helix{height:380px;max-width:none}
+  .legend,.readout,.helix-fig figcaption{max-width:none}
   header{padding:52px 0 46px}
   section,.thesis{padding:52px 0}
   .not{columns:1}
@@ -153,18 +186,33 @@ footer{padding:56px 0 72px;color:var(--faint);font-size:14px}
 </div></nav>
 
 <header><div class="wrap hero">
-  <div>
-    <span class="flag"><b></b>v0.6.0-rc1 · release candidate</span>
+  <div class="hero-text">
+    <span class="flag"><b></b>v0.6.0-rc1 &middot; release candidate</span>
     <h1>OpenDNA</h1>
     <p class="byline">By Dyber</p>
     <p class="lede">Protein property prediction that runs on your own machine.
-      <strong>No server, no account, no network</strong> — sequences stay where you opened them.</p>
+      <strong>No server, no account, no network</strong> &mdash; sequences stay where you opened them.</p>
     <div class="cta">
       <a class="btn btn-primary" href="#get">Get it</a>
       <a class="btn" href="https://github.com/dyber-pqc/OpenDNA">Source</a>
     </div>
   </div>
-  <img class="hero-mark" src="/mark.svg" alt="" width="168" height="168">
+
+  <figure class="helix-fig">
+    <canvas id="helix" width="380" height="480" aria-label="Interactive double helix of human ubiquitin. Drag to rotate, arrow keys to step through residues."></canvas>
+    <div class="legend" id="legend" data-mode="hydropathy">
+      <button data-mode="hydropathy" aria-pressed="true">Hydropathy</button>
+      <button data-mode="charge" aria-pressed="false">Charge</button>
+      <button data-mode="class" aria-pressed="false">Class</button>
+    </div>
+    <div class="readout" id="readout"></div>
+    <figcaption>
+      Human ubiquitin, 76 residues &mdash; the sequence <code>opendna selftest</code> runs.
+      Coloured by Kyte&ndash;Doolittle hydropathy, formal charge at pH&nbsp;7, or side-chain
+      class: published per-residue constants, computed in this page from the same table the
+      project uses. <strong>Not a model output.</strong>
+    </figcaption>
+  </figure>
 </div></header>
 
 <div class="thesis"><div class="wrap">
@@ -296,5 +344,6 @@ footer{padding:56px 0 72px;color:var(--faint);font-size:14px}
     distinction to take to counsel.</p>
 </div></footer>
 
+<script src="/helix.js" defer></script>
 </body>
 </html>
