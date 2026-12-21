@@ -20,7 +20,9 @@ struct Prose {
     /// What the *weights* are released under, as a Hugging Face licence
     /// identifier, with `weights_license_note` explaining the choice.
     ///
-    /// This is not always `apache-2.0`. Whether model weights are a derivative
+    /// This is not `apache-2.0` for the three heads whose data placed no
+    /// condition on it: that made the terms a choice, and the project chose
+    /// its own licence. Whether model weights are a derivative
     /// work of their training data is unsettled, and a head trained on
     /// share-alike data is not something this project can relicense on the
     /// strength of an assumption. Where the upstream licence is share-alike,
@@ -46,10 +48,16 @@ fn prose(task: Task) -> Prose {
             dataset: "dyber-pqc/opendna-stability",
             dataset_url: "https://huggingface.co/datasets/dyber-pqc/opendna-stability",
             license: "CC BY 4.0 (Tsuboyama et al. 2023)",
-            weights_license: "apache-2.0",
+            weights_license: "other\nlicense_name: opendna-community-1.0\nlicense_link: \
+                              https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md",
             weights_license_note: "The training data is CC BY 4.0, which asks for attribution \
-                                   and places no condition on the licence of derived work, so \
-                                   the weights are Apache-2.0. Cite the dataset.",
+                                   and places no condition on the licence of derived work. So \
+                                   these terms are a choice rather than an inheritance: \
+                                   research, evaluation and internal use are free, and \
+                                   shipping the weights in a product or serving them over a \
+                                   network needs a commercial licence. Not a moat -- the head \
+                                   is under a megabyte, trains in minutes from public data on \
+                                   a fixed seed, and anyone can rebuild it. Cite the dataset.",
             inputs: "The wild-type sequence's ESM-2 embedding at the mutated position, one-hot \
                      encodings of the wild-type and mutant residues, and the masked \
                      log-odds `log P(mutant) - log P(wild type)` at that position.",
@@ -111,10 +119,16 @@ fn prose(task: Task) -> Prose {
             dataset_url: "https://huggingface.co/datasets/dyber-pqc/opendna-burial",
             license: "CC BY 4.0 (CATH v4.4.0); the coordinates it is computed from are CC0 1.0 \
                       (wwPDB)",
-            weights_license: "apache-2.0",
+            weights_license: "other\nlicense_name: opendna-community-1.0\nlicense_link: \
+                              https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md",
             weights_license_note: "CATH is CC BY 4.0 and wwPDB coordinates are CC0, neither of \
-                                   which places a condition on the licence of derived work, so \
-                                   the weights are Apache-2.0. Cite the dataset.",
+                                   which places a condition on the licence of derived work. So \
+                                   these terms are a choice rather than an inheritance: \
+                                   research, evaluation and internal use are free, and \
+                                   shipping the weights in a product or serving them over a \
+                                   network needs a commercial licence. Not a moat -- the head \
+                                   is under a megabyte, trains in minutes from public data on \
+                                   a fixed seed, and anyone can rebuild it. Cite the dataset.",
             inputs: "Per-residue ESM-2 embeddings. Sequences longer than the embedding model's \
                      limit are covered by overlapping windows.",
             outputs: "Relative solvent accessibility per residue: the residue's accessible area \
@@ -159,10 +173,16 @@ fn prose(task: Task) -> Prose {
             dataset_url: "https://huggingface.co/datasets/dyber-pqc/opendna-disorder",
             license: "CC BY 4.0 (DisProt 2025_12); the CAID3 reference set used only to hold \
                       proteins out is CC BY 3.0",
-            weights_license: "apache-2.0",
+            weights_license: "other\nlicense_name: opendna-community-1.0\nlicense_link: \
+                              https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md",
             weights_license_note: "Both sources ask for attribution and place no condition on \
-                                   the licence of derived work, so the weights are Apache-2.0. \
-                                   Cite the dataset.",
+                                   the licence of derived work. So these terms are a choice \
+                                   rather than an inheritance: research, evaluation and \
+                                   internal use are free, and shipping the weights in a product \
+                                   or serving them over a network needs a commercial licence. \
+                                   Not a moat -- the head is under a megabyte, trains in \
+                                   minutes from public data on a fixed seed, and anyone can \
+                                   rebuild it. Cite the dataset.",
             inputs: "Per-residue ESM-2 embeddings. Sequences longer than the embedding model's \
                      limit are covered by overlapping windows.",
             outputs: "One calibrated probability per residue. The threshold for a disorder \
@@ -496,7 +516,8 @@ fn usage_section(task: Task) -> String {
          after that `opendna stage` makes a directory that works with no network at all.\n\n\
          `opendna models` checks that the file is the one it claims to be. `opendna selftest` \
          goes further and re-runs the heads over a known sequence to check they reproduce \
-         recorded values — worth doing, and it needs all four heads installed.\n\
+         recorded values — worth doing, and it tests whichever heads are installed, so this \
+         one on its own is enough. It reports the checks it could not make and why.\n\
          {caid}\n"
     )
 }
@@ -802,6 +823,51 @@ mod tests {
     use crate::train::SplitMetrics;
     use std::collections::BTreeMap;
 
+    /// The cards published beside the weights carry the project's own model
+    /// licence. This generator writes those cards, so if it still said
+    /// `apache-2.0` -- as it did for one commit -- then retraining a head and
+    /// regenerating its card would quietly relicense the weights back, and
+    /// nothing else in the repository would notice.
+    #[test]
+    fn the_three_relicensed_heads_are_not_emitted_as_apache() {
+        for task in [Task::Stability, Task::Disorder, Task::Burial] {
+            let licence = prose(task).weights_license;
+            assert!(
+                licence.contains("opendna-community-1.0"),
+                "{task:?} emits {licence:?}, not the project's model licence"
+            );
+            assert!(!licence.contains("apache"), "{task:?} still emits Apache: {licence:?}");
+        }
+    }
+
+    /// Solubility is the head whose data forbids relicensing, so it must keep
+    /// the share-alike terms it inherited. A sweep that "tidied" the licences
+    /// into one value would be wrong here specifically.
+    #[test]
+    fn solubility_keeps_the_licence_its_data_imposes() {
+        let licence = prose(Task::Solubility).weights_license;
+        assert!(licence.contains("cc-by-sa-2.1-jp"), "{licence:?}");
+        assert!(!licence.contains("opendna-community"), "{licence:?}");
+    }
+
+    /// The licence field is pasted into YAML frontmatter, so a value using the
+    /// multi-line `other` form has to carry its own keys and no stray
+    /// indentation -- a wrapped continuation would produce a card that no
+    /// longer parses as frontmatter on the Hub.
+    #[test]
+    fn a_multi_line_licence_value_is_well_formed_frontmatter() {
+        for task in [Task::Stability, Task::Solubility, Task::Disorder, Task::Burial] {
+            let licence = prose(task).weights_license;
+            for (i, line) in licence.lines().enumerate().skip(1) {
+                assert!(
+                    line.starts_with("license_name:") || line.starts_with("license_link:"),
+                    "{task:?} line {i} is not a frontmatter key: {line:?}"
+                );
+                assert_eq!(line.trim_start(), line, "{task:?} line {i} is indented: {line:?}");
+            }
+        }
+    }
+
     fn report() -> Report {
         let values = |pairs: &[(&str, f64)]| SplitMetrics {
             n: 100,
@@ -834,7 +900,7 @@ mod tests {
         assert!(card.contains("--batch-size 256"), "{card}");
         assert!(card.contains("--seed 1"), "{card}");
         assert!(card.contains("facebook/esm2_t30_150M_UR50D"));
-        assert!(card.starts_with("---\nlicense: apache-2.0"), "needs YAML front matter");
+        assert!(card.starts_with("---\nlicense: other\n"), "needs YAML front matter");
         assert!(card.contains("## Limitations"));
     }
 
@@ -1080,16 +1146,28 @@ mod tests {
     /// eSOL is CC BY-SA 2.1 JP. Declaring the head Apache-2.0 would assert
     /// that weights are not a derivative work of their training data, which
     /// is an open question and not one to settle in our own favour.
+    ///
+    /// The distinction this test exists for survives the relicensing: the
+    /// other heads' data imposed no condition, so their terms were a choice,
+    /// and solubility's were not. What changed is which licence that choice
+    /// landed on, not that solubility is the one head that had no choice.
     #[test]
-    fn a_head_trained_on_share_alike_data_does_not_claim_apache() {
+    fn a_head_trained_on_share_alike_data_carries_its_data_licence_forward() {
         let solubility = render(Task::Solubility, &report(), &[]);
         assert!(solubility.starts_with("---\nlicense: other\n"), "{solubility}");
         assert!(solubility.contains("license_name: cc-by-sa-2.1-jp"), "{solubility}");
         assert!(solubility.contains("### Licence of these weights"), "{solubility}");
-        // The other two are CC BY, which carries no such condition.
+        assert!(!solubility.contains("opendna-community"), "relicensed data it cannot relicense");
+        // The other two are CC BY, which carries no such condition, so they
+        // take the project's own terms rather than their data's.
         for task in [Task::Stability, Task::Disorder] {
             let card = render(task, &report(), &[]);
-            assert!(card.starts_with("---\nlicense: apache-2.0"), "{} card", task.name());
+            assert!(
+                card.contains("license_name: opendna-community-1.0"),
+                "{} card does not carry the project licence",
+                task.name()
+            );
+            assert!(!card.contains("license: apache-2.0"), "{} card still claims Apache", task.name());
         }
     }
 

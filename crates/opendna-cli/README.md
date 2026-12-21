@@ -345,8 +345,10 @@ digest, and if they did not, something is wrong that is worth finding.
 
 `opendna selftest` is the tool for this. Its pinned values were recorded on
 CPU; running it on a GPU checks that the GPU reproduces them inside the
-fixture's tolerances, and on the hardware here all seventeen checks pass on
-both.
+fixture's tolerances, and on the hardware here all eighteen checks pass on
+both. Eighteen is the count with all four heads installed: it tests whichever
+are present, so a partial install gets fewer, and the ones it could not make
+are listed with the head that is missing.
 
 The one thing to avoid: driving one model from several threads at once on
 CUDA changes the low bits, because cuBLAS picks differently shaped reductions

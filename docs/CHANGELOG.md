@@ -87,10 +87,13 @@ triaging a few hundred candidates.
 - `predict` for all four tasks, in `csv`, `tsv`, `json` or `caid` format.
 - `models` lists what is installed, verifies each head's weights against the
   digest in its metadata, and can write or check a lockfile.
-- `selftest` runs the installed heads over a bundled sequence and checks 18
-  recorded values and invariants. It exists because `models` passes a correct
-  install with the wrong weights in it — the files are intact and the numbers
-  are wrong, and only running them catches that.
+- `selftest` runs the installed heads over a bundled sequence and checks up to
+  18 recorded values and invariants. It exists because `models` passes a
+  correct install with the wrong weights in it — the files are intact and the
+  numbers are wrong, and only running them catches that. It tests whichever
+  heads are present rather than requiring all four, and names the absent head
+  as the reason for each check it could not make; a head that is installed but
+  corrupt, and a directory with no heads, are both still exit 3.
 - `stage` copies an installation, embedding model included, into one directory
   that works on a machine with no network.
 - `split` and `merge` for running parts in parallel. `merge` reads each part's

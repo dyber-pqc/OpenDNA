@@ -38,7 +38,7 @@ opendna predict --task solubility -i candidates.fasta -o solubility.csv
 
 The output carries the head version, the embedding model, the device and the limitations below as `#` comments, and a `solubility.manifest.json` beside it records the digests of what went in and what came out. The first run downloads the embedding model; after that `opendna stage` makes a directory that works with no network at all.
 
-`opendna models` checks that the file is the one it claims to be. `opendna selftest` goes further and re-runs the heads over a known sequence to check they reproduce recorded values — worth doing, and it needs all four heads installed.
+`opendna models` checks that the file is the one it claims to be. `opendna selftest` goes further and re-runs the heads over a known sequence to check they reproduce recorded values — worth doing, and it tests whichever heads are installed, so this one on its own is enough. It reports the checks it could not make and why.
 
 ## Inputs and outputs
 

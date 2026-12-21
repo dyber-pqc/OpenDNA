@@ -77,12 +77,31 @@ feature.
   now records the embedding model's path and size in the cache case, which it
   could not before because nothing resolved a path; the digest is still absent,
   because hashing 568 MB costs about as long as a small run.
-- **Let `selftest` check the heads that are present.** It needs all four
-  installed and exits 3 with fewer, which is wrong for the common case: a lab
-  that wants only disorder cannot verify the head it has. `opendna models`
-  hashes the weights against their recorded digest and works on one head, so
-  the model cards point there instead, but the stronger check should not be
-  all-or-nothing.
+- **Let `selftest` check the heads that are present. Done.** It needed all four
+  and exited 3 with fewer, which was wrong for the common case: a lab that
+  wants only disorder could not verify the head it has. It now tests whichever
+  are installed and reports the rest as not checked, naming the absent head as
+  the reason -- the same machinery it already used for a pinned value recorded
+  from another build. A head that is present but corrupt is still exit 3, and
+  so is a directory with no heads at all, because neither is a choice about
+  what to install.
+
+  Measured on each subset: all four, 18 passed; disorder alone, 7 passed and
+  11 not checked; burial alone the same; solubility alone, 2 passed and 16 not
+  checked. No heads and a corrupt head both exit 3.
+
+  Two things came out of doing it. The determinism check -- the most important
+  one here, since nothing else matters if two runs disagree -- was tied to the
+  disorder head and so would have gone missing for exactly these partial
+  installs; it now runs against whichever head is present and names it. And a
+  pinned value skipped because its head is absent no longer reports as
+  "this install runs an unidentified build", which was a true sentence about a
+  head with no build id and a false one about a head nobody installed, and
+  which the summary then counted as numerical drift.
+
+  Solubility still has no invariant of its own -- one number per sequence has
+  no shape or ordering to assert -- so an install with only that head gets its
+  pinned value, its determinism check and nothing more. The report says so.
 - **Check resuming at the scale it is for.** `--checkpoint` is verified
   byte-identical across an interruption on runs of a few chunks, including a
   real process kill. Nothing has tested a run of tens of thousands of
