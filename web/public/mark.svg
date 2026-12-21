@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OpenDNA">
+  <title>OpenDNA</title>
+  <defs>
+    <!-- The mark is used on warm paper and on near-black. Referenced through
+         <img>, an SVG still honours its own media query, so the gradient
+         darkens for light backgrounds instead of glowing on them. -->
+    <style>
+      .s0{stop-color:#0d6d63}
+      .s1{stop-color:#2f9e55}
+      @media (prefers-color-scheme:dark){
+        .s0{stop-color:#4bd7c4}
+        .s1{stop-color:#6ee7a0}
+      }
+    </style>
+    <linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" class="s0"/>
+      <stop offset="1" class="s1"/>
+    </linearGradient>
+  </defs>
+  <!-- Two strands of measured points. The rungs vary in length as the strands
+       cross, so the bar-chart reading comes out of the helix geometry rather
+       than being drawn on top of it. The back strand is thinner and dimmer so
+       the crossings read as depth instead of as a chain of lozenges. -->
+  <g fill="none" stroke="url(#g)" stroke-linecap="round">
+    <path d="M 32.00 7.00 C 30.00 7.69, 22.81 9.78, 19.98 11.17 C 17.15 12.56, 15.00 13.94, 15.00 15.33 C 15.00 16.72, 17.15 18.11, 19.98 19.50 C 22.81 20.89, 27.99 22.28, 32.00 23.67 C 36.01 25.06, 41.19 26.44, 44.02 27.83 C 46.85 29.22, 49.00 30.61, 49.00 32.00 C 49.00 33.39, 46.85 34.78, 44.02 36.17 C 41.19 37.56, 36.01 38.94, 32.00 40.33 C 27.99 41.72, 22.81 43.11, 19.98 44.50 C 17.15 45.89, 15.00 47.28, 15.00 48.67 C 15.00 50.06, 17.15 51.44, 19.98 52.83 C 22.81 54.22, 30.00 56.31, 32.00 57.00" stroke-width="1.7" opacity="0.45"/>
+  </g>
+  <g stroke="url(#g)" stroke-linecap="round">
+    <line x1="21.38" y1="11.17" x2="42.62" y2="11.17" stroke-width="1.44" opacity="0.51"/>
+    <line x1="16.40" y1="15.33" x2="47.60" y2="15.33" stroke-width="1.70" opacity="0.60"/>
+    <line x1="21.38" y1="19.50" x2="42.62" y2="19.50" stroke-width="1.44" opacity="0.51"/>
+    <line x1="21.38" y1="27.83" x2="42.62" y2="27.83" stroke-width="1.44" opacity="0.51"/>
+    <line x1="16.40" y1="32.00" x2="47.60" y2="32.00" stroke-width="1.70" opacity="0.60"/>
+    <line x1="21.38" y1="36.17" x2="42.62" y2="36.17" stroke-width="1.44" opacity="0.51"/>
+    <line x1="21.38" y1="44.50" x2="42.62" y2="44.50" stroke-width="1.44" opacity="0.51"/>
+    <line x1="16.40" y1="48.67" x2="47.60" y2="48.67" stroke-width="1.70" opacity="0.60"/>
+    <line x1="21.38" y1="52.83" x2="42.62" y2="52.83" stroke-width="1.44" opacity="0.51"/>
+  </g>
+  <g fill="url(#g)" opacity="0.5">
+    <circle cx="19.98" cy="11.17" r="1.49"/>
+    <circle cx="15.00" cy="15.33" r="1.68"/>
+    <circle cx="44.02" cy="19.50" r="1.82"/>
+    <circle cx="19.98" cy="27.83" r="1.82"/>
+    <circle cx="15.00" cy="32.00" r="2.05"/>
+    <circle cx="44.02" cy="36.17" r="1.49"/>
+    <circle cx="19.98" cy="44.50" r="1.49"/>
+    <circle cx="15.00" cy="48.67" r="1.68"/>
+    <circle cx="44.02" cy="52.83" r="1.82"/>
+  </g>
+  <g fill="none" stroke="url(#g)" stroke-linecap="round">
+    <path d="M 32.00 7.00 C 34.00 7.69, 41.19 9.78, 44.02 11.17 C 46.85 12.56, 49.00 13.94, 49.00 15.33 C 49.00 16.72, 46.85 18.11, 44.02 19.50 C 41.19 20.89, 36.01 22.28, 32.00 23.67 C 27.99 25.06, 22.81 26.44, 19.98 27.83 C 17.15 29.22, 15.00 30.61, 15.00 32.00 C 15.00 33.39, 17.15 34.78, 19.98 36.17 C 22.81 37.56, 27.99 38.94, 32.00 40.33 C 36.01 41.72, 41.19 43.11, 44.02 44.50 C 46.85 45.89, 49.00 47.28, 49.00 48.67 C 49.00 50.06, 46.85 51.44, 44.02 52.83 C 41.19 54.22, 34.00 56.31, 32.00 57.00" stroke-width="2.7"/>
+  </g>
+  <g fill="url(#g)">
+    <circle cx="32.00" cy="7.00" r="1.5"/>
+    <circle cx="44.02" cy="11.17" r="1.82"/>
+    <circle cx="49.00" cy="15.33" r="2.05"/>
+    <circle cx="19.98" cy="19.50" r="1.49"/>
+    <circle cx="32.00" cy="23.67" r="1.5"/>
+    <circle cx="44.02" cy="27.83" r="1.49"/>
+    <circle cx="49.00" cy="32.00" r="1.68"/>
+    <circle cx="19.98" cy="36.17" r="1.82"/>
+    <circle cx="32.00" cy="40.33" r="1.5"/>
+    <circle cx="44.02" cy="44.50" r="1.82"/>
+    <circle cx="49.00" cy="48.67" r="2.05"/>
+    <circle cx="19.98" cy="52.83" r="1.49"/>
+    <circle cx="32.00" cy="57.00" r="1.5"/>
+  </g>
+</svg>
