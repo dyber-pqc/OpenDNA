@@ -333,14 +333,35 @@ both committed structures, which covers the distance epsilon, the
 smallest-first selection, the tie-break and the length clamp in one assertion.
 The test was confirmed to fail when the graph is built from the wrong atom.
 
-One practical limit shapes what can be checked next, and it is worth knowing
-before the next stage rather than during it. The fixture's `features.E` is the
-edge tensor *after* the embedding layer and its normalisation, so reproducing
-it needs the weights, which are not redistributed here. The neighbour list is
-the weight-free part, which is why it could be validated now. Checking the
-radial basis and positional encodings end to end will need either the fixture
-extended with the raw pre-embedding block or the weights loaded — the former is
-better, since it keeps the geometry checkable without a download.
+The edge features are done too, and checked the same way. The generator now
+also dumps the parameter-free half of the featurisation — the 400-wide radial
+basis block and the clamped relative sequence offsets — because the fixture's
+`features.E` is the edge tensor *after* the embedding layer, and checking
+against that would have meant shipping somebody else's weights. The offsets are
+integers, so the whole array is committed and compared; the basis block is
+compared as whole 400-wide vectors at five edges spanning each chain, plus its
+mean and standard deviation over every edge.
+
+Regenerating the fixture reproduced every previously committed value exactly,
+which is the first independent confirmation that switching coordinate noise off
+and fixing the decoding order really does make it reproducible.
+
+**That comparison immediately earned its keep.** The virtual beta carbon's
+first coefficient had been committed as `-0.58773431`, two digits transposed
+from the reference's `-0.58273431`. It moved every Cb by about 0.0085 Å, and
+the geometric test written to guard exactly this — a bound on mean Ca-Cb
+distance — passed without complaint, because 0.0085 Å is a sixth of its
+tolerance and tightening it enough to see the error would make it fail on
+ordinary crystallography. The edge-feature comparison caught it at once: the
+same shift moves the Ca-Cb basis channels by 4e-3 against a 1e-5 tolerance. The
+test's comment, which had claimed the mean bound would catch a mistyped
+coefficient, now records that it did not and why.
+
+Still to write: the three encoder layers, the three decoder layers and the
+autoregressive sampler. Those need the weights, so the next step is the
+converter from the reference's `.pt` to safetensors, and from there the
+comparison target becomes `features.E` and the log-probabilities the fixture
+already holds in full.
 
 That order was deliberate. A port of somebody else's trained model is only
 worth having if it reproduces that model, so the first thing built was the

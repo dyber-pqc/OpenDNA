@@ -39,8 +39,10 @@
 //! right place. A reference generated from weights nobody can identify would
 //! pin this port to a number with no provenance.
 
+pub mod features;
 pub mod graph;
 
+pub use features::{radial_basis, radial_basis_block, relative_offsets, RBF_WIDTH};
 pub use graph::{Backbone, ResidueBackbone};
 
 use opendna_core::Vec3;
@@ -186,7 +188,7 @@ pub const EDGE_FEATURES_IN: usize = 16 + 25 * RBF_COUNT;
 ///
 /// From the reference implementation. They are an idealised tetrahedral
 /// geometry fitted once and reused, not a property of any particular residue.
-const CB_A: f64 = -0.587_734_31;
+const CB_A: f64 = -0.582_734_31;
 const CB_B: f64 = 0.568_028_27;
 const CB_C: f64 = -0.540_674_66;
 

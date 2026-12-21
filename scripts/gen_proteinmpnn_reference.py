@@ -59,6 +59,22 @@ ALPHABET = "ACDEFGHIKLMNPQRSTVWYX"
 # The backbone atoms the model reads, in the order it expects them.
 BACKBONE = ("N", "CA", "C", "O")
 
+# The 25 ordered atom pairs whose distances become edge features, in the
+# reference's own order. Mirrors ATOM_PAIRS in crates/opendna-design/src/lib.rs;
+# both directions of every mixed pair are present, because a pair's distance is
+# gathered against the FIRST atom's neighbour list and neighbours are not
+# symmetric. Read as an unordered set this halves to 15.
+PAIRS = (
+    ("Ca", "Ca"), ("N", "N"), ("C", "C"), ("O", "O"), ("Cb", "Cb"),
+    ("Ca", "N"), ("Ca", "C"), ("Ca", "O"), ("Ca", "Cb"),
+    ("N", "C"), ("N", "O"), ("N", "Cb"), ("Cb", "C"), ("Cb", "O"), ("O", "C"),
+    ("N", "Ca"), ("C", "Ca"), ("O", "Ca"), ("Cb", "Ca"),
+    ("C", "N"), ("O", "N"), ("Cb", "N"), ("C", "Cb"), ("O", "Cb"), ("C", "O"),
+)
+
+# How far apart two residues can be in sequence before the model stops counting.
+MAX_RELATIVE_OFFSET = 32
+
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -128,6 +144,22 @@ def read_backbone(pdb: Path) -> tuple[str, np.ndarray]:
         sequence.append(three_to_one[name])
         coords.append([found[atom] for atom in BACKBONE])
     return "".join(sequence), np.asarray(coords, dtype=np.float32)
+
+
+def probe_edges(length: int, neighbours: int) -> list[tuple[int, int]]:
+    """Which edges to dump in full.
+
+    The first residue's self-edge and nearest other, something from the middle,
+    and the last residue, so the set spans the chain rather than clustering at
+    the start where an indexing error is least likely to show.
+    """
+    return [
+        (0, 0),
+        (0, 1),
+        (length // 2, min(3, neighbours - 1)),
+        (length - 1, 0),
+        (length - 1, min(neighbours - 1, length - 1)),
+    ]
 
 
 def summarise(name: str, tensor: torch.Tensor) -> dict:
@@ -222,6 +254,47 @@ def main() -> None:
             captured["features.E_idx"] = edge_index.to(torch.float32)
             captured["W_e"] = model.W_e(edges)
 
+            # The raw edge block, before the embedding layer touches it.
+            #
+            # `features.E` above is post-embedding and post-normalisation, so
+            # reproducing it needs the weights, which are not redistributed.
+            # The radial basis and the relative offsets use no parameters at
+            # all, so dumping them here is what lets the Rust featurisation be
+            # checked by someone who has only this repository.
+            features = model.features
+            atoms = {
+                "N": coords[:, :, 0, :],
+                "Ca": coords[:, :, 1, :],
+                "C": coords[:, :, 2, :],
+                "O": coords[:, :, 3, :],
+            }
+            span = atoms["Ca"] - atoms["N"]
+            onward = atoms["C"] - atoms["Ca"]
+            atoms["Cb"] = (
+                -0.58273431 * torch.cross(span, onward, dim=-1)
+                + 0.56802827 * span
+                - 0.54067466 * onward
+                + atoms["Ca"]
+            )
+
+            # The first block comes from _dist rather than _get_rbf, which is
+            # how the reference writes it; the two agree, and using its own
+            # call keeps this a reading of the reference and not a reading of
+            # my understanding of it.
+            ca_neighbours, _ = features._dist(atoms["Ca"], mask)
+            blocks = [features._rbf(ca_neighbours)]
+            for first, second in PAIRS[1:]:
+                blocks.append(features._get_rbf(atoms[first], atoms[second], edge_index))
+            rbf_all = torch.cat(tuple(blocks), dim=-1)
+            captured["features.RBF_all"] = rbf_all
+
+            # The clamped relative sequence offset per edge, which is the index
+            # the positional embedding looks up. Integers, so they are dumped
+            # whole: this is where an off-by-one in the clamp would hide.
+            raw_offset = residue_idx[:, :, None] - residue_idx[:, None, :]
+            gathered = reference.gather_edges(raw_offset[:, :, :, None], edge_index)[:, :, :, 0]
+            clamped = torch.clip(gathered + MAX_RELATIVE_OFFSET, 0, 2 * MAX_RELATIVE_OFFSET)
+
             log_probs = model(
                 coords,
                 indices,
@@ -244,6 +317,23 @@ def main() -> None:
                 # than reimplementing this parser and diverging silently.
                 "backbone": [[[round(float(v), 4) for v in atom] for atom in res] for res in backbone],
                 "neighbours": edge_index[0].numpy().astype(np.int32).tolist(),
+                "offsets": clamped[0].numpy().astype(np.int32).tolist(),
+                "rbf": {
+                    "mean": float(rbf_all.to(torch.float64).mean()),
+                    "std": float(rbf_all.to(torch.float64).std(unbiased=False)),
+                    # Whole 400-wide vectors at a few edges, which pin every
+                    # one of the 25 pair blocks and all 16 channels at those
+                    # positions; the mean and standard deviation above catch a
+                    # systematic error anywhere else.
+                    "probes": [
+                        {
+                            "residue": i,
+                            "neighbour_slot": k,
+                            "values": [round(float(v), 6) for v in rbf_all[0, i, k]],
+                        }
+                        for i, k in probe_edges(length, int(edge_index.shape[-1]))
+                    ],
+                },
                 "intermediates": {k: summarise(k, v) for k, v in captured.items()},
                 "log_probs": [[round(float(v), 6) for v in row] for row in probs],
                 "argmax": "".join(ALPHABET[int(i)] for i in probs.argmax(axis=1)),

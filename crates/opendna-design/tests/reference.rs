@@ -202,10 +202,23 @@ fn the_fixture_recovers_much_of_each_native_sequence() {
 /// result: across these two structures the distance runs from 1.36 to 1.66 A.
 /// A tight per-residue bound here would fail on ordinary crystallography.
 ///
-/// The mean is the assertion with teeth. Real variation is scatter about the
-/// ideal and cancels; a mistyped coefficient or a swapped vector shifts the
-/// whole distribution, which the 0.05 A bound on the mean would catch and a
-/// per-residue range never would.
+/// The mean bound catches a gross error -- a swapped vector, a sign flip, a
+/// coefficient off by a factor -- because real variation is scatter about the
+/// ideal and cancels while those move the whole distribution.
+///
+/// It does **not** catch a small one, and this comment used to claim it did.
+/// `CB_A` was committed as -0.58773431 for one commit, two digits transposed
+/// from the reference's -0.58273431. That moved every Cb by about 0.0085 A,
+/// which this test passed without complaint: the shift is a sixth of the
+/// bound, and tightening the bound far enough to see it would make the test
+/// fail on ordinary crystallography instead. Geometry alone cannot distinguish
+/// a slightly wrong idealised frame from a real one.
+///
+/// What found it was `tests/features.rs`, comparing the radial basis block
+/// against the reference edge for edge -- a 0.0085 A shift in Cb moves the
+/// Ca-Cb basis channels by about 4e-3, far outside its 1e-5 tolerance. That is
+/// the argument for checking a port against the thing it ports rather than
+/// against properties the port ought to have.
 #[test]
 fn a_virtual_cb_sits_near_a_bond_length_from_ca_and_on_average_on_one() {
     use opendna_core::Vec3;
