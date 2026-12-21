@@ -385,8 +385,23 @@ class Run:
 
     @property
     def share_alike(self) -> bool:
-        """Whether passing this result on carries a share-alike condition."""
+        """Whether the head's licence is share-alike specifically."""
         licence = self.licence or {}
+        return bool(licence.get("share_alike"))
+
+    @property
+    def redistribution_restricted(self) -> bool:
+        """Whether passing this result's head on carries conditions.
+
+        The wider question, and the one to ask. A licence can reserve
+        redistribution entirely without being share-alike — three of these
+        heads do — so `share_alike` answers something narrower than it looks.
+        Absent from an older manifest, in which case this falls back to
+        `share_alike` rather than claiming there is nothing to check.
+        """
+        licence = self.licence or {}
+        if "carries_obligations" in licence:
+            return bool(licence["carries_obligations"])
         return bool(licence.get("share_alike"))
 
     def cite(self) -> str:

@@ -118,7 +118,7 @@ fn licences(dir: &Path, installed: &[crate::inventory::Installed]) -> String {
     for head in installed {
         let files = HeadFiles::in_dir(dir, head.task);
         let (label, link, sa) = match files.license() {
-            Some(l) => (l.label().to_owned(), l.link.clone(), l.share_alike()),
+            Some(l) => (l.label().to_owned(), l.link.clone(), l.carries_obligations()),
             None => ("unstated".to_owned(), None, true),
         };
         by_licence.entry(label.clone()).or_default().push(head.task);

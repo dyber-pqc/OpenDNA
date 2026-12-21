@@ -62,13 +62,18 @@ licence you did not need.
 
 Four things are the same under either licence, and no payment alters them.
 
-- **The model weights carry their own licences**, which come from their
-  training data and not from the code. Three heads are Apache-2.0; the
-  solubility head is CC BY-SA 2.1 JP, inherited from eSOL, and that share-alike
-  condition travels with it no matter what you have paid for the software.
-  [models/README.md](models/README.md) and each model card give the reasoning.
-  This is the single most important thing to take to counsel before embedding
-  OpenDNA in anything you sell.
+- **The model weights are licensed separately**, under
+  [LICENSE-MODELS.md](LICENSE-MODELS.md) rather than this document. A
+  commercial licence for the software does not carry the weights with it, and
+  the two are quoted together or not at all — ask, and you get one answer
+  covering both.
+- **One head cannot be licensed commercially at any price.** The solubility
+  head is CC BY-SA 2.1 JP, inherited from eSOL, and that share-alike condition
+  travels with it no matter what anybody pays. It is the single most important
+  thing to take to counsel before embedding OpenDNA in something you sell, and
+  the honest options are to exclude that head from what you ship or to retrain
+  it on data you can license. [models/README.md](models/README.md) and the
+  card give the reasoning.
 - **The dataset licences are the datasets'.** See
   [datasets/README.md](datasets/README.md). Attribution requirements are real
   obligations, not courtesies.

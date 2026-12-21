@@ -758,7 +758,10 @@ for" for "none found".
 
 ## Licences travel with the weights
 
-Three heads are Apache-2.0. The solubility head is not: it is trained on eSOL,
+Three heads are under the OpenDNA Community Model Licence 1.0, which reserves
+redistribution and network serving while leaving research and internal use
+free. The solubility head is under neither that nor a permissive licence: it
+is trained on eSOL,
 which is CC BY-SA 2.1 JP, and because that licence is share-alike — and
 because whether trained weights are a derivative work of their training data
 is an open legal question this project will not answer in its own favour — the

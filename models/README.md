@@ -73,8 +73,16 @@ Then point the application at it with `OPENDNA_MODELS=models`.
 
 ### Licensing
 
-The heads do not all carry the same licence, because their training data does
-not. Stability and disorder are Apache-2.0: their sources are CC BY, which
+The heads do not all carry the same licence. Disorder, stability and burial
+are under the **[OpenDNA Community Model Licence
+1.0](../LICENSE-MODELS.md)** — research, evaluation and internal use free,
+redistribution in a product or over a network by agreement. Their CC BY and
+CC0 sources placed no condition on that, so it is a commercial choice rather
+than an inheritance, and each card says so where a reader meets the numbers.
+It is also not much of a barrier: those three are under 1 MB and train in
+minutes from public data with the recipe in `training/README.md`.
+
+Solubility is different, and not by choice. Its data is
 asks for attribution and sets no condition on derived work. Solubility is
 CC BY-SA 2.1 JP, following eSOL — whether weights are a derivative work of
 their training data is unsettled, and a share-alike condition is not something

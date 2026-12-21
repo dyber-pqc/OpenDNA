@@ -347,3 +347,31 @@ def test_every_threshold_is_expressible_against_this_table():
         )
         assert result.smallest_expressible_prevalence <= 0.01
         assert result.identity("ab") is not None, f"{stringency} should be evaluable"
+
+
+def test_redistribution_restriction_is_the_wider_question():
+    """A licence can reserve redistribution without being share-alike, which
+    is exactly what three of these heads now do."""
+    community = opendna.Run(
+        task="disorder",
+        rows=[],
+        manifest={"head": {"license": {"share_alike": False, "carries_obligations": True}}},
+    )
+    assert not community.share_alike
+    assert community.redistribution_restricted
+
+    permissive = opendna.Run(
+        task="disorder",
+        rows=[],
+        manifest={"head": {"license": {"share_alike": False, "carries_obligations": False}}},
+    )
+    assert not permissive.redistribution_restricted
+
+
+def test_an_older_manifest_falls_back_rather_than_claiming_nothing_to_check():
+    """A manifest written before the field existed must not read as 'no
+    conditions'; it reads as whatever it did record."""
+    older = opendna.Run(
+        task="solubility", rows=[], manifest={"head": {"license": {"share_alike": True}}}
+    )
+    assert older.redistribution_restricted

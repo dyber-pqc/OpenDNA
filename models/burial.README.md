@@ -1,5 +1,7 @@
 ---
-license: apache-2.0
+license: other
+license_name: opendna-community-1.0
+license_link: https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md
 library_name: opendna
 tags:
   - protein
@@ -78,7 +80,13 @@ None. The external benchmarks for this task come from sources whose terms do not
 
 ### Licence of these weights
 
-CATH is CC BY 4.0 and wwPDB coordinates are CC0, neither of which places a condition on the licence of derived work, so the weights are Apache-2.0. Cite the dataset.
+CATH is CC BY 4.0 and wwPDB coordinates are CC0, neither of which places a condition on the licence of derived work. **So the data did not decide this, and the licence below is a choice rather than an inheritance.**
+
+These weights are under the [OpenDNA Community Model Licence 1.0](https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md): research, evaluation and internal use are free and need no permission; shipping them to a third party in a product, or serving predictions from them over a network to anyone outside your own organisation, needs a commercial agreement. The earlier releases of this head were Apache-2.0 and that grant cannot be withdrawn from the files it was given with.
+
+Worth knowing what the restriction does not buy. This head is under 1 MB and trains in minutes on CATH v4.4.0, which anybody can download, with the recipe in [training/README.md](https://github.com/dyber-pqc/OpenDNA/blob/main/training/README.md) and a fixed seed. Anyone determined to have these numbers can retrain them without this file. The licence asks the people who would rather not to talk to us first; it is not a moat, and the dataset work and the measurements beside it are the part that is actually hard to reproduce.
+
+Cite the dataset. That is the dataset licence's requirement and is not ours to waive.
 
 ### Reproducing this run
 

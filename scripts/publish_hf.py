@@ -106,6 +106,17 @@ def check_head(task: str) -> list[str]:
     return problems
 
 
+#: Heads under the OpenDNA Community Model Licence, which reserves
+#: redistribution and network serving. These are published gated so that
+#: obtaining them records an acceptance -- see LICENSE-MODELS.md section 6 for
+#: why that, and not the licence file, is what the restriction rests on.
+#:
+#: `solubility` is deliberately absent. It is CC BY-SA 2.1 JP, which grants
+#: redistribution outright, and gating a file anybody may then pass on would
+#: be friction that protects nothing.
+GATED = {"disorder", "stability", "burial"}
+
+
 def describe(task: str, kind: str, files: list[tuple[Path, str]], problems: list[str]) -> None:
     repo = f"{ORG}/opendna-{task}"
     print(f"\n{kind} {repo}")
@@ -193,17 +204,29 @@ def main() -> int:
         print("indexed while they are open stays out there.")
         print("opendna-solubility carries CC BY-SA 2.1 JP, so its share-alike obligation")
         print("starts travelling with the weights from this point.")
+        print()
+        print(f"Gated, so acceptance is recorded: {', '.join(sorted(GATED))}.")
+        print("Those carry the OpenDNA Community Model Licence, which reserves")
+        print("redistribution. Whether a trained weight file attracts copyright at all is")
+        print("unsettled, so what the restriction actually rests on is the agreement")
+        print("somebody accepted to obtain the file -- which only exists if the repository")
+        print("asks. An ungated download would leave the licence asserting a term nothing")
+        print("collected.")
         if input("Type 'public' to continue: ").strip() != "public":
             print("Left private.")
             return 0
         for kind, task, _ in plan:
             repo = f"{ORG}/opendna-{task}"
-            api.update_repo_settings(
-                repo_id=repo,
-                private=False,
-                repo_type="dataset" if kind == "dataset" else "model",
-            )
-            print(f"  public: {repo}")
+            repo_type = "dataset" if kind == "dataset" else "model"
+            settings: dict[str, object] = {"private": False}
+            if task in GATED:
+                # `auto` grants on acceptance rather than queueing a decision:
+                # the point is to record who agreed, not to vet them. Anything
+                # that made a researcher wait would be a worse product for no
+                # extra protection.
+                settings["gated"] = "auto"
+            api.update_repo_settings(repo_id=repo, repo_type=repo_type, **settings)
+            print(f"  public{' (gated)' if task in GATED else ''}: {repo}")
 
     return 0
 

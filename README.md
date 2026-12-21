@@ -248,11 +248,19 @@ commit and continue under those terms. Its text is kept at
 Commons Clause", a grant that appeared nowhere in the repository; it was
 removed rather than acted on.
 
-**Model weights are not all under the same licence, because their training
-data is not.** The stability and disorder heads are Apache-2.0: their sources
-are CC BY, which asks for attribution and sets no condition on derived work.
-The solubility head is **CC BY-SA 2.1 JP**, following eSOL — whether weights
-are a derivative work of their training data is unsettled, and a share-alike
-condition is not something to assume away in our own favour. If you are
-embedding OpenDNA commercially, that distinction is the one to take to
-counsel. Each model card states its own licence and the reasoning.
+**The model weights are licensed separately from the code**, because they are
+a different kind of thing. Disorder, stability and burial are under the
+[OpenDNA Community Model Licence 1.0](LICENSE-MODELS.md): research, evaluation
+and internal use are free and need no permission, while shipping them to a
+third party in a product or serving predictions from them over a network needs
+an agreement. That is not an open-source licence, it restricts a field of use,
+and this file is not going to call it one. Their CC BY and CC0 training data
+placed no condition on the choice — it is a commercial decision, and the cards
+say that rather than implying the data forced it.
+
+The solubility head is **CC BY-SA 2.1 JP**, following eSOL, and that one is
+not a choice: whether weights are a derivative work of their training data is
+unsettled, and a share-alike condition is not something to assume away in our
+own favour. No payment changes it. If you are embedding OpenDNA commercially,
+that head is the one to take to counsel. Each model card states its own licence
+and the reasoning.

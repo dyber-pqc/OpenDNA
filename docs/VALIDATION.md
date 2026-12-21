@@ -378,7 +378,9 @@ checked is not.
 
 ## What are my obligations if I pass this on?
 
-Three heads are Apache-2.0. The `solubility` head is **CC BY-SA 2.1 JP**: it is
+Three heads are under the **OpenDNA Community Model Licence 1.0**, which
+reserves redistribution and network serving. The `solubility` head is **CC
+BY-SA 2.1 JP**: it is
 trained on eSOL, which carries that licence, and because the licence is
 share-alike — and because whether trained weights are a derivative work of
 their training data is an open legal question this project will not answer in

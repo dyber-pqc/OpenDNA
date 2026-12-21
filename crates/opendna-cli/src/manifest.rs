@@ -181,6 +181,11 @@ pub fn render(run: &Run<'_>) -> String {
                 "name": l.label(),
                 "link": l.link,
                 "share_alike": l.share_alike(),
+                // The question a redistributor actually has. `share_alike`
+                // answers "is this copyleft"; this answers "does passing it
+                // on carry conditions", which a licence can do without being
+                // copyleft at all.
+                "carries_obligations": l.carries_obligations(),
             })),
         },
         "embedding_model": {
