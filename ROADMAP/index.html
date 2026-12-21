@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -874,9 +874,28 @@ release candidate rather than a release is below.</p>
 <p>In order. Each is a thing that is currently unknown or unfinished, not a
 feature.</p>
 <ul>
-<li><strong>Produce the artefacts at all.</strong> The release workflow has never run. The
-  tag that triggers it is its first test, and no installer has ever been built
-  on macOS or Linux.</li>
+<li><strong>Publish the model weights.</strong> First, because without them none of the rest
+  of this product does anything. The README quickstart tells a new user to run
+  <code>hf download dyber-pqc/opendna-disorder</code>, and that repository does not answer
+  an anonymous request; the <code>dyber-pqc</code> account lists no <code>opendna-*</code> model or
+  dataset publicly. So the installers below can be downloaded today and cannot
+  produce a single prediction, and the desktop application reduces to a
+  structure viewer. <code>scripts/publish_hf.py</code> is the tool for it: <code>--upload</code>,
+  then <code>--public</code>, which asks for confirmation because it cannot be undone for
+  anything already fetched. Until it is done, every accuracy figure in this
+  repository describes weights nobody else can obtain.</li>
+</ul>
+<p>The four <code>.safetensors</code> files are also gitignored, so they exist in exactly
+  one place: a working copy. Publishing them is the backup as well as the
+  release.</p>
+<ul>
+<li><strong>Install and run the artefacts, not just build them.</strong> The release workflow
+  has run. The <code>v0.6.0-rc1</code> tag built eleven assets on 2026-11-16 — desktop
+  installers produced on <code>ubuntu-22.04</code>, <code>macos-latest</code> and <code>windows-latest</code>,
+  plus command-line archives for four targets — and all eight jobs succeeded.
+  What has not happened is anybody installing one. The <code>.dmg</code>, <code>.AppImage</code>,
+  <code>.deb</code> and <code>.rpm</code> exist as artefacts and have never been opened on a
+  machine. A build that compiles is not an installer that runs.</li>
 <li><strong>Signed installers.</strong> The pipeline is wired for all of it and uses
   whichever credentials exist, so what is left is buying them: an Apple
   Developer account for notarization and a Windows code-signing certificate,

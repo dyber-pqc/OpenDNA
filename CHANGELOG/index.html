@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -51,7 +51,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1869,10 +1869,20 @@ said here.</p>
 replaced the Python backend and the React front end with Rust. Most of what
 <code>v0.5.x</code> advertised no longer exists. Read the removals before upgrading.</p>
 <p>A release candidate rather than a release because of what has not been
-exercised: this tag is the first thing the release workflow has ever built, the
-macOS and Linux installers have never been produced on any machine, and the
-installers are unsigned. The command-line tool is the part that has been
+exercised. The release workflow did build this tag — eleven assets, with
+desktop installers produced on Linux, macOS and Windows — but producing an
+installer is not the same as installing it, and none of them has been opened
+on a machine. They are also unsigned, so Windows SmartScreen and macOS
+Gatekeeper will both object. The command-line tool is the part that has been
 measured and tested.</p>
+<p><strong>The trained heads are not published yet.</strong> The quickstart tells you to fetch
+them from Hugging Face and that fetch does not currently work, so this tag
+predicts nothing until they are up. The alternative is to build them yourself,
+which means <code>datasets/</code> first and then <code>training/</code>. Both are documented and
+reproducible from a seed, and a head trains in minutes because the language
+model is frozen — but you pay for the datasets and the embedding caches
+before you get there, and the upstream downloads are gigabytes. It is a real
+path, not a quick one. Most people should wait for the weights.</p>
 <p>The desktop application reports version <code>0.6.0</code> rather than <code>0.6.0-rc1</code>. The
 MSI bundler requires a pre-release identifier to be numeric, so <code>rc1</code> would
 fail the Windows build outright; the JSON it is configured in cannot carry a
