@@ -454,7 +454,7 @@ impl Model {
 #[derive(Debug, Clone)]
 pub struct Design {
     /// The residue chosen at each position, as indices into
-    /// [`ALPHABET`](crate::ALPHABET).
+    /// [`ALPHABET`].
     pub sequence: Vec<usize>,
     /// The log-probabilities each position was chosen from, at temperature
     /// one, in position order.

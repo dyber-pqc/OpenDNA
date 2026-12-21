@@ -208,7 +208,7 @@ fn designable<'a>(
 ///
 /// Every residue here is one of the twenty, so the alphabet's `X` is never
 /// reached: [`Residue::amino_acid`] returns nothing for a modified or
-/// non-standard residue, and [`designable`] has already dropped it. That drop
+/// non-standard residue, and the filter behind this has already dropped it. That drop
 /// is consistent between the sequence and the backbone -- they come from the
 /// same filter -- but it does mean a chain containing, say, selenomethionine
 /// is designed one residue shorter than the file's numbering suggests. A

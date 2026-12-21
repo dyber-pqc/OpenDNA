@@ -360,10 +360,11 @@ enum Command {
     /// the question protein engineering actually asks.
     ///
     /// The weights are not redistributed by OpenDNA. Fetch v_48_020.pt from
-    /// https://github.com/dauparas/ProteinMPNN (MIT) and convert it once with
-    /// scripts/convert_proteinmpnn.py. Without it this exits 3 naming the file
-    /// it looked for; there is no fallback, because a sequence from something
-    /// that is not the model would read exactly like one from the model.
+    /// the ProteinMPNN repository at github.com/dauparas/ProteinMPNN (MIT) and
+    /// convert it once with scripts/convert_proteinmpnn.py. Without it this
+    /// exits 3 naming the file it looked for; there is no fallback, because a
+    /// sequence from something that is not the model would read exactly like
+    /// one from the model.
     ///
     /// Nothing here says whether a design folds. Sequence recovery against the
     /// deposited sequence is reported because it is the only check available
