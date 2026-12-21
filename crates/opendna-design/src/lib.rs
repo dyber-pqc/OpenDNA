@@ -41,6 +41,7 @@
 
 pub mod features;
 pub mod graph;
+pub mod weights;
 
 pub use features::{radial_basis, radial_basis_block, relative_offsets, RBF_WIDTH};
 pub use graph::{Backbone, ResidueBackbone};

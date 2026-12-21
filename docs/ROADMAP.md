@@ -357,11 +357,40 @@ same shift moves the Ca-Cb basis channels by 4e-3 against a 1e-5 tolerance. The
 test's comment, which had claimed the mean bound would catch a mistyped
 coefficient, now records that it did not and why.
 
+The weight converter is written. `scripts/convert_proteinmpnn.py` turns the
+reference's `.pt` into safetensors, because unpickling executes code in the
+file — a `.pt` is a program rather than a document, and that cost belongs in a
+script somebody runs deliberately, once, rather than in the binary everyone
+runs. It checks the source digest instead of recording it, since a converter
+that accepts whatever it is given produces a file whose provenance is a guess.
+It writes a provenance record alongside, and the weights are still not
+redistributed.
+
+It also writes out every tensor's name and shape, and a copy of that is
+committed. At 7 KB with no weights in it, it is the architecture with the
+numbers taken out, and it lets the port's idea of the checkpoint be checked on
+a machine that has never seen the weights. `weights.rs` therefore writes the
+architecture out parametrically — from the layer count and the hidden width —
+rather than as 118 copied names, so the test proves the port understands the
+model's shape rather than that the copying was careful. It reproduces all 118
+tensors and the published 1,660,485 parameters exactly, and was confirmed to
+fail on a wrong message width.
+
+Three things that test pins, each the natural mistake. An encoder layer updates
+edges as well as nodes and carries a third normalisation for it; a decoder
+layer updates nodes only, and conflating them would cost six tensors with no
+shape error to show for it. The edge embedding and the sequence embedding have
+no bias, while `W_e` does, so a loader that assumes every linear has one looks
+for tensors the file does not contain. And the decoder's message function is
+512 wide against the encoder's 384, because its edges carry the neighbour's
+sequence embedding — that extra width is how information about already-decoded
+positions reaches the positions still to come.
+
 Still to write: the three encoder layers, the three decoder layers and the
-autoregressive sampler. Those need the weights, so the next step is the
-converter from the reference's `.pt` to safetensors, and from there the
-comparison target becomes `features.E` and the log-probabilities the fixture
-already holds in full.
+autoregressive sampler. From here the comparison target is `features.E` and the
+log-probabilities the fixture already holds in full, which do need the weights
+present — so those stages can be checked locally but not in CI, and the roadmap
+should say so rather than implying the whole port is CI-verified.
 
 That order was deliberate. A port of somebody else's trained model is only
 worth having if it reproduces that model, so the first thing built was the
