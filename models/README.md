@@ -26,11 +26,41 @@ model itself is never fine-tuned.
 | `<task>.safetensors` | the weights |
 | `<task>.metadata.json` | which embedding model and width the head expects |
 | `<task>.metrics.json` | validation and test metrics, and the baseline |
-| `<task>.README.md` | the model card, generated from the metrics |
+| `<task>.README.md` | the model card, generated — see below |
 
 The metadata is checked at load time, so a head can never be paired with
 embeddings it was not trained on — the application refuses rather than
 returning numbers computed from the wrong input.
+
+### The cards are generated, not written
+
+`<task>.README.md` is the output of `opendna-train card`, and the generator is
+the source of its prose. **Do not edit a card by hand.** To change what a card
+says, change `training/opendna-train/src/card.rs` and regenerate:
+
+```bash
+cd training
+cargo run --release -p opendna-train -- card --task disorder --out ../models
+```
+
+A test (`the_committed_cards_are_what_this_generator_produces`) asserts that
+every committed card is byte-for-byte what the generator writes, so a hand
+edit fails CI rather than surviving until the next retrain quietly reverts it.
+That is not hypothetical: the cards were edited directly once to carry the
+model licence while the generator still emitted `apache-2.0`, and for one
+commit regenerating any of the three would have relicensed those weights back.
+
+Regenerating needs only the tracked files — `<task>.metrics.json`,
+`<task>.metadata.json` and `training/benchmarks/`. The weights themselves are
+not required, which is why the test can run on a bare checkout. If you
+regenerate without `--benchmarks`, or into a directory with no metadata, the
+card silently loses its external-benchmark and calibration sections; pass both
+and compare before committing.
+
+On Windows, regenerating makes `git status` list every card as modified even
+when nothing changed: the generator writes LF and the checkout holds CRLF.
+`git diff` is the thing to read — with `core.autocrlf` set, git normalises on
+staging and reports no change unless the text really differs.
 
 ## Building them
 

@@ -11,6 +11,75 @@ use anyhow::{Context, Result};
 use std::fmt::Write;
 use std::path::Path;
 
+/// A head whose training data placed no condition on derived work, so the
+/// licence of its weights was a choice.
+///
+/// Held as parts rather than as finished prose because the argument for the
+/// choice is the same for all three such heads, and a card is published beside
+/// each one. Written out per head, the three copies drift -- which is how the
+/// cards and this generator came to disagree in the first place.
+struct Chosen {
+    /// How the data is licensed, opening the section. Per head, because the
+    /// sources and their terms differ.
+    data: &'static str,
+    /// The corpus named in "trains in minutes on X", which is the claim that
+    /// the licence protects something reproducible.
+    corpus: &'static str,
+}
+
+/// Why the weights carry the licence they carry.
+///
+/// The two cases are exclusive by construction because the domain is: either
+/// the training data imposed its terms, or it placed no condition and the
+/// project chose. Holding them in one enum means a head cannot accidentally
+/// carry both an inherited note and a chosen one, and `cargo` will not let a
+/// new head be added without saying which it is.
+enum WeightsLicence {
+    /// The data imposed its terms, and this says what they are and why they
+    /// could not be set aside.
+    Inherited(&'static str),
+    /// The data placed no condition, so the licence was a choice.
+    Chosen(Chosen),
+}
+
+impl WeightsLicence {
+    /// The finished section body.
+    fn section(&self) -> String {
+        match self {
+            Self::Inherited(note) => (*note).to_string(),
+            Self::Chosen(chosen) => chosen_licence(chosen),
+        }
+    }
+}
+
+/// The licence section for a head that had a choice.
+///
+/// `data` carries the per-head sentence; everything after it is the same
+/// argument for every head, written once here.
+fn chosen_licence(chosen: &Chosen) -> String {
+    format!(
+        "{data} **So the data did not decide this, and the licence below is a choice rather \
+         than an inheritance.**\n\n\
+         These weights are under the [OpenDNA Community Model Licence \
+         1.0](https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md): research, \
+         evaluation and internal use are free and need no permission; shipping them to a third \
+         party in a product, or serving predictions from them over a network to anyone outside \
+         your own organisation, needs a commercial agreement. The earlier releases of this head \
+         were Apache-2.0 and that grant cannot be withdrawn from the files it was given \
+         with.\n\n\
+         Worth knowing what the restriction does not buy. This head is under 1 MB and trains in \
+         minutes on {corpus}, which anybody can download, with the recipe in \
+         [training/README.md](https://github.com/dyber-pqc/OpenDNA/blob/main/training/README.md) \
+         and a fixed seed. Anyone determined to have these numbers can retrain them without this \
+         file. The licence asks the people who would rather not to talk to us first; it is not a \
+         moat, and the dataset work and the measurements beside it are the part that is actually \
+         hard to reproduce.\n\n\
+         Cite the dataset. That is the dataset licence's requirement and is not ours to waive.",
+        data = chosen.data,
+        corpus = chosen.corpus,
+    )
+}
+
 /// Text that cannot be derived from the metrics.
 struct Prose {
     summary: &'static str,
@@ -28,7 +97,9 @@ struct Prose {
     /// strength of an assumption. Where the upstream licence is share-alike,
     /// the weights carry it forward.
     weights_license: &'static str,
-    weights_license_note: &'static str,
+    /// Whether the data decided the licence or the project did, and the prose
+    /// for whichever it was.
+    weights_licence: WeightsLicence,
     inputs: &'static str,
     outputs: &'static str,
     baseline: &'static str,
@@ -50,14 +121,11 @@ fn prose(task: Task) -> Prose {
             license: "CC BY 4.0 (Tsuboyama et al. 2023)",
             weights_license: "other\nlicense_name: opendna-community-1.0\nlicense_link: \
                               https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md",
-            weights_license_note: "The training data is CC BY 4.0, which asks for attribution \
-                                   and places no condition on the licence of derived work. So \
-                                   these terms are a choice rather than an inheritance: \
-                                   research, evaluation and internal use are free, and \
-                                   shipping the weights in a product or serving them over a \
-                                   network needs a commercial licence. Not a moat -- the head \
-                                   is under a megabyte, trains in minutes from public data on \
-                                   a fixed seed, and anyone can rebuild it. Cite the dataset.",
+            weights_licence: WeightsLicence::Chosen(Chosen {
+                data: "The training data is CC BY 4.0 (Tsuboyama et al. 2023), which asks for \
+                       attribution and places no condition on the licence of derived work.",
+                corpus: "Tsuboyama et al. 2023",
+            }),
             inputs: "The wild-type sequence's ESM-2 embedding at the mutated position, one-hot \
                      encodings of the wild-type and mutant residues, and the masked \
                      log-odds `log P(mutant) - log P(wild type)` at that position.",
@@ -91,12 +159,20 @@ fn prose(task: Task) -> Prose {
                       joined against are CC BY 4.0",
             weights_license: "other\nlicense_name: cc-by-sa-2.1-jp\nlicense_link: \
                               https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en",
-            weights_license_note: "The eSOL measurements are licensed CC BY-SA 2.1 JP, which is \
-                                   share-alike. Whether trained weights are a derivative work of \
-                                   their training data is an open legal question, and this \
-                                   project is not going to answer it in its own favour, so these \
-                                   weights are released under the same share-alike terms rather \
-                                   than the Apache-2.0 used for the other heads.",
+            weights_licence: WeightsLicence::Inherited(
+                "The eSOL measurements are licensed CC BY-SA 2.1 JP, which is share-alike. \
+                 Whether trained weights are a derivative work of their training data is an open \
+                 legal question, and this project is not going to answer it in its own favour, so \
+                 these weights are released under the same share-alike terms.\n\n\
+                 **This is the one head that had no choice, and the one that cannot be licensed \
+                 commercially at any price.** The other three were trained on data that placed no \
+                 condition on derived work, so their terms were a decision; this head's were \
+                 made for it upstream. Share-alike runs the other way as well: anyone may \
+                 redistribute these weights, including in a product, provided they pass on the \
+                 same terms.\n\n\
+                 Cite the dataset. That is the dataset licence's requirement and is not ours to \
+                 waive.",
+            ),
             inputs: "The mean-pooled ESM-2 embedding of the sequence.",
             outputs: "A solubility percentage on the source assay's scale. Values above 100 occur \
                       in the source data and are not clipped.",
@@ -121,14 +197,11 @@ fn prose(task: Task) -> Prose {
                       (wwPDB)",
             weights_license: "other\nlicense_name: opendna-community-1.0\nlicense_link: \
                               https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md",
-            weights_license_note: "CATH is CC BY 4.0 and wwPDB coordinates are CC0, neither of \
-                                   which places a condition on the licence of derived work. So \
-                                   these terms are a choice rather than an inheritance: \
-                                   research, evaluation and internal use are free, and \
-                                   shipping the weights in a product or serving them over a \
-                                   network needs a commercial licence. Not a moat -- the head \
-                                   is under a megabyte, trains in minutes from public data on \
-                                   a fixed seed, and anyone can rebuild it. Cite the dataset.",
+            weights_licence: WeightsLicence::Chosen(Chosen {
+                data: "CATH is CC BY 4.0 and wwPDB coordinates are CC0, neither of which places \
+                       a condition on the licence of derived work.",
+                corpus: "CATH v4.4.0",
+            }),
             inputs: "Per-residue ESM-2 embeddings. Sequences longer than the embedding model's \
                      limit are covered by overlapping windows.",
             outputs: "Relative solvent accessibility per residue: the residue's accessible area \
@@ -175,14 +248,12 @@ fn prose(task: Task) -> Prose {
                       proteins out is CC BY 3.0",
             weights_license: "other\nlicense_name: opendna-community-1.0\nlicense_link: \
                               https://github.com/dyber-pqc/OpenDNA/blob/main/LICENSE-MODELS.md",
-            weights_license_note: "Both sources ask for attribution and place no condition on \
-                                   the licence of derived work. So these terms are a choice \
-                                   rather than an inheritance: research, evaluation and \
-                                   internal use are free, and shipping the weights in a product \
-                                   or serving them over a network needs a commercial licence. \
-                                   Not a moat -- the head is under a megabyte, trains in \
-                                   minutes from public data on a fixed seed, and anyone can \
-                                   rebuild it. Cite the dataset.",
+            weights_licence: WeightsLicence::Chosen(Chosen {
+                data: "DisProt is CC BY 4.0 and the CAID3 reference set, used only to hold \
+                       proteins out, is CC BY 3.0. Both ask for attribution and place no \
+                       condition on the licence of derived work.",
+                corpus: "DisProt 2025_12",
+            }),
             inputs: "Per-residue ESM-2 embeddings. Sequences longer than the embedding model's \
                      limit are covered by overlapping windows.",
             outputs: "One calibrated probability per residue. The threshold for a disorder \
@@ -551,7 +622,7 @@ pub fn render(task: Task, report: &Report, external: &[crate::bench::BenchReport
          | Seed | {seed}{seed_note} |\n\
          | Dataset | [`{dataset}`]({dataset_url}) |\n\
          | Data licence | {license} |\n\n\
-         ### Licence of these weights\n\n{weights_license_note}\n\n\
+         ### Licence of these weights\n\n{weights_licence}\n\n\
          ### Reproducing this run\n\n\
          Download the dataset from [`{dataset}`]({dataset_url}) into `datasets/out/{task}/`, or \
          rebuild it from its upstream sources with the `datasets/` workspace of the \
@@ -591,7 +662,7 @@ pub fn render(task: Task, report: &Report, external: &[crate::bench::BenchReport
         dataset_url = p.dataset_url,
         license = p.license,
         weights_license = p.weights_license,
-        weights_license_note = p.weights_license_note,
+        weights_licence = p.weights_licence.section(),
         external = external_section(external),
     );
     for limitation in p.limitations {
@@ -775,43 +846,60 @@ fn interval_section(task: Task, intervals: Option<&opendna_ml::heads::Intervals>
     out
 }
 
-pub fn write(task: Task, report: &Report, out_dir: &Path, benchmarks: &Path) -> Result<()> {
-    let path = out_dir.join(format!("{}.README.md", task.name()));
+/// A rendered card, and how many external benchmark reports went into it.
+pub struct Card {
+    /// The whole file, ready to write.
+    pub text: String,
+    /// Reported to the user by `write`, so a run that silently matched no
+    /// benchmark suite is visible at the point it happens.
+    pub external: usize,
+}
+
+/// Render a card without writing it.
+///
+/// Separated from [`write()`] so a test can hold the committed cards to exactly
+/// what this produces. That guarantee is the point: the cards are published
+/// beside the weights, they had drifted from this generator once already, and
+/// without a test the next retrain rewrites prose nobody reviewed.
+///
+/// # Errors
+/// If the benchmark reports cannot be read.
+pub fn build(task: Task, report: &Report, out_dir: &Path, benchmarks: &Path) -> Result<Card> {
     // Read from the metadata beside the weights, so the card cannot describe
     // a calibration the head is not carrying.
     let files = opendna_ml::heads::HeadFiles::in_dir(out_dir, task.name());
+    // Parsed once. Each section used to read and parse this file for itself,
+    // which is four chances to disagree about what the head carries.
+    let metadata = std::fs::read_to_string(&files.metadata)
+        .ok()
+        .and_then(|t| serde_json::from_str::<opendna_ml::heads::HeadMetadata>(&t).ok());
     // Benchmark reports are matched on the embedding model and on whether the
     // head takes burial features. Both are needed: the with-burial stability
     // variant scores the same suite on the same embedder, so matching on the
     // embedder alone put a rejected variant's figures on the published head's
     // card, listed first.
-    let with_burial = std::fs::read_to_string(&files.metadata)
-        .ok()
-        .and_then(|t| serde_json::from_str::<opendna_ml::heads::HeadMetadata>(&t).ok())
-        .is_some_and(|m| m.with_burial);
+    let with_burial = metadata.as_ref().is_some_and(|m| m.with_burial);
     let external = crate::bench::load_reports(benchmarks, task.name(), &report.embedding_model, with_burial)?;
-    let calibration = std::fs::read_to_string(&files.metadata)
-        .ok()
-        .and_then(|t| serde_json::from_str::<opendna_ml::heads::HeadMetadata>(&t).ok())
-        .and_then(|m| m.calibration);
-    let abstention = std::fs::read_to_string(&files.metadata)
-        .ok()
-        .and_then(|t| serde_json::from_str::<opendna_ml::heads::HeadMetadata>(&t).ok())
-        .and_then(|m| m.abstention);
-    let intervals = std::fs::read_to_string(&files.metadata)
-        .ok()
-        .and_then(|t| serde_json::from_str::<opendna_ml::heads::HeadMetadata>(&t).ok())
-        .and_then(|m| m.intervals);
-    let body = render(task, report, &external)
-        + &calibration_section(task, calibration.as_ref())
-        + &confidence_section(abstention.as_ref())
-        + &interval_section(task, intervals.as_ref());
-    std::fs::write(&path, body).with_context(|| format!("writing {}", path.display()))?;
+    let text = render(task, report, &external)
+        + &calibration_section(task, metadata.as_ref().and_then(|m| m.calibration.as_ref()))
+        + &confidence_section(metadata.as_ref().and_then(|m| m.abstention.as_ref()))
+        + &interval_section(task, metadata.as_ref().and_then(|m| m.intervals.as_ref()));
+    Ok(Card { text, external: external.len() })
+}
+
+/// Render a card and write it beside the head.
+///
+/// # Errors
+/// If the benchmark reports cannot be read or the card cannot be written.
+pub fn write(task: Task, report: &Report, out_dir: &Path, benchmarks: &Path) -> Result<()> {
+    let path = out_dir.join(format!("{}.README.md", task.name()));
+    let card = build(task, report, out_dir, benchmarks)?;
+    std::fs::write(&path, &card.text).with_context(|| format!("writing {}", path.display()))?;
     println!(
         "Wrote {} ({} external benchmark{})",
         path.display(),
-        external.len(),
-        if external.len() == 1 { "" } else { "s" }
+        card.external,
+        if card.external == 1 { "" } else { "s" }
     );
     Ok(())
 }
@@ -822,6 +910,50 @@ mod tests {
     use super::*;
     use crate::train::SplitMetrics;
     use std::collections::BTreeMap;
+
+    /// The committed cards must be exactly what this generator produces.
+    ///
+    /// This is the test the repository did not have. The cards are published
+    /// beside the weights and are the public statement of how they are
+    /// licensed; they were hand-edited once and silently disagreed with this
+    /// file for a commit, which meant a retrain would have rewritten prose
+    /// nobody reviewed -- including reverting a licence.
+    ///
+    /// Everything it needs is tracked: `<task>.metrics.json`,
+    /// `<task>.metadata.json` and `training/benchmarks/`. The weights are not,
+    /// and are not needed. So this runs anywhere the repository is checked
+    /// out, CI included.
+    ///
+    /// Line endings are normalised because git may check the cards out with
+    /// CRLF on Windows while the generator writes LF. That is a checkout
+    /// detail and not drift; everything else is compared exactly.
+    #[test]
+    fn the_committed_cards_are_what_this_generator_produces() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let models = root.join("models");
+        let benchmarks = root.join("training/benchmarks");
+        for task in [Task::Stability, Task::Solubility, Task::Disorder, Task::Burial] {
+            let name = task.name();
+            let metrics = models.join(format!("{name}.metrics.json"));
+            let text = std::fs::read_to_string(&metrics)
+                .unwrap_or_else(|e| panic!("reading {}: {e}", metrics.display()));
+            let report: Report =
+                serde_json::from_str(&text).unwrap_or_else(|e| panic!("parsing {}: {e}", metrics.display()));
+            let built = build(task, &report, &models, &benchmarks)
+                .unwrap_or_else(|e| panic!("building the {name} card: {e}"));
+
+            let committed_path = models.join(format!("{name}.README.md"));
+            let committed = std::fs::read_to_string(&committed_path)
+                .unwrap_or_else(|e| panic!("reading {}: {e}", committed_path.display()));
+            let normalise = |t: &str| t.replace("\r\n", "\n");
+            assert_eq!(
+                normalise(&committed),
+                normalise(&built.text),
+                "models/{name}.README.md is not what `opendna-train card --task {name}` writes. \
+                 Regenerate it rather than editing it by hand: the generator is the source."
+            );
+        }
+    }
 
     /// The cards published beside the weights carry the project's own model
     /// licence. This generator writes those cards, so if it still said

@@ -87,6 +87,13 @@ triaging a few hundred candidates.
 - `predict` for all four tasks, in `csv`, `tsv`, `json` or `caid` format.
 - `models` lists what is installed, verifies each head's weights against the
   digest in its metadata, and can write or check a lockfile.
+- The model cards are generated and held to it. `opendna-train card` is the
+  source of every card's prose, and a test asserts that each committed card is
+  byte-for-byte what the generator writes. The cards had been edited by hand to
+  carry the new model licence while the generator still emitted `apache-2.0`,
+  so regenerating any of the three would have relicensed those weights back
+  with nothing to catch it. Also corrects the solubility card, which said the
+  other heads were Apache-2.0 after they stopped being.
 - `selftest` runs the installed heads over a bundled sequence and checks up to
   18 recorded values and invariants. It exists because `models` passes a
   correct install with the wrong weights in it — the files are intact and the

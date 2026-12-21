@@ -78,7 +78,11 @@ None. The external benchmarks for this task come from sources whose terms do not
 
 ### Licence of these weights
 
-The eSOL measurements are licensed CC BY-SA 2.1 JP, which is share-alike. Whether trained weights are a derivative work of their training data is an open legal question, and this project is not going to answer it in its own favour, so these weights are released under the same share-alike terms rather than the Apache-2.0 used for the other heads.
+The eSOL measurements are licensed CC BY-SA 2.1 JP, which is share-alike. Whether trained weights are a derivative work of their training data is an open legal question, and this project is not going to answer it in its own favour, so these weights are released under the same share-alike terms.
+
+**This is the one head that had no choice, and the one that cannot be licensed commercially at any price.** The other three were trained on data that placed no condition on derived work, so their terms were a decision; this head's were made for it upstream. Share-alike runs the other way as well: anyone may redistribute these weights, including in a product, provided they pass on the same terms.
+
+Cite the dataset. That is the dataset licence's requirement and is not ours to waive.
 
 ### Reproducing this run
 
