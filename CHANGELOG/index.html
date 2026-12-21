@@ -2056,11 +2056,14 @@ triaging a few hundred candidates.</p>
   been obtained yet so nothing is signed. The checksum-signing script is
   tested; the two platform paths have never run. See
   <a href="../SIGNING/">SIGNING.md</a>.</li>
-<li><strong>Two runs cannot load the embedding model through the Hugging Face cache at
-  once</strong>; on Windows the second is refused the weights file. Run <code>opendna
-  stage</code> once and point <code>--models</code> at the bundle, which several runs can
-  share. This matters because <code>split</code> and the pipelines exist to run parts
-  side by side.</li>
+<li><strong>Concurrent runs through the Hugging Face cache are fixed.</strong> <code>download_file</code>
+  took a lock and wrote inside the cache even for a file already in it, and on
+  Windows the second process was refused the weights. A cached repository is
+  now resolved and read directly, which is what the staged path always did;
+  three concurrent runs produce byte-identical output. Still single-writer: the
+  first download on a machine that has never fetched the model. A cached
+  repository is also no longer re-checked against the Hub, so an embedding
+  model cannot change under a study.</li>
 <li><strong>One machine.</strong> Every measurement in the documentation comes from a single
   Windows workstation with an RTX 2000 Ada. Cross-platform numerical agreement
   is untested.</li>

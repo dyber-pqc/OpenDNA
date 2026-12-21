@@ -1400,7 +1400,8 @@ so a notice cannot claim terms the file beside the weights does not. A head
 whose card declares no licence is reported as <code>unstated</code> and treated as
 possibly obliging.</p>
 <h2 id="can-several-runs-go-at-once-on-one-machine">Can several runs go at once on one machine?<a class="headerlink" href="#can-several-runs-go-at-once-on-one-machine" title="Permanent link">&para;</a></h2>
-<p>Only against a staged bundle. Measured:</p>
+<p>Yes. It was once only against a staged bundle; both measurements are kept
+because the second is only meaningful beside the first.</p>
 <table>
 <thead>
 <tr>
@@ -1410,21 +1411,31 @@ possibly obliging.</p>
 </thead>
 <tbody>
 <tr>
-<td>Two runs loading the embedding model through the Hugging Face cache</td>
+<td>Two runs through the Hugging Face cache, before the fix</td>
 <td>one failed, exit 3</td>
 </tr>
 <tr>
 <td>Three runs against a directory produced by <code>opendna stage</code></td>
 <td>all three fine</td>
 </tr>
+<tr>
+<td>Three runs through the Hugging Face cache, after the fix</td>
+<td>all three fine, byte-identical output</td>
+</tr>
 </tbody>
 </table>
-<p>The cache is not safe for two processes to read at the same time; on Windows
-the second is refused the weights file by the operating system. A staged
-bundle is opened read-only and shares without trouble. So a node running
-several parts of a split in parallel needs <code>opendna stage</code> once and then
-<code>--models &lt;bundle&gt; --offline</code> on each task, which is what the cluster section
-of the CLI README now says. The error a failed concurrent run prints names
+<p>The cause was never the reading. <code>download_file</code> took a lock and wrote inside
+the cache even when every byte it wanted was already there, and on Windows the
+second process doing that was refused the weights file by the operating
+system. <code>weights::fetch</code> now resolves the cache itself and reads the blobs,
+which is what the staged path always did, so both paths are now plain
+read-only file access and share without trouble.</p>
+<p>A staged bundle is still the right thing on a cluster, for the reasons it was
+always right: one copy on shared storage, <code>--offline</code> so nothing reaches the
+network from a compute node, and a recorded digest in every manifest. It is no
+longer required in order to run parts in parallel. What is still single-writer
+is the first download on a machine that has never fetched the model; the error
+a failed concurrent run prints names
 this as the likely cause.</p>
 <h2 id="what-has-not-been-checked">What has not been checked<a class="headerlink" href="#what-has-not-been-checked" title="Permanent link">&para;</a></h2>
 <p>Stated plainly, because a validation document that lists only successes is
