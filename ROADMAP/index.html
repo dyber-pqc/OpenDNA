@@ -1136,10 +1136,42 @@ paired-chain scoring; and developability beyond humanness — aggregation,
 viscosity and expression are separate measurements with separate data. The
 table's own caveat is that its donor units are shallow, so every prevalence is
 biased down and its scores are <strong>not</strong> comparable with published OASis values.</p>
-<p><strong>5. Sequence design.</strong> ProteinMPNN is small enough to port honestly — on the
-order of a million parameters, published under a permissive licence — and
+<p><strong>5. Sequence design. Started; the model is not implemented.</strong> ProteinMPNN is
+small enough to port honestly — 1,660,485 parameters, MIT licensed — and
 inverse folding is a real capability rather than a wrapper. It needs a backbone
 as input, which tranche 3 now produces.</p>
+<p>What exists is <code>crates/opendna-design</code>: the specification, read out of the
+reference implementation rather than guessed, and the backbone geometry it
+applies to. <strong>Nothing designs a sequence yet.</strong> The featurisation, the three
+encoder layers, the three decoder layers and the autoregressive sampler are all
+still to write.</p>
+<p>That order was deliberate. A port of somebody else's trained model is only
+worth having if it reproduces that model, so the first thing built was the
+thing that can prove it does.
+<code>scripts/gen_proteinmpnn_reference.py</code> runs the reference on committed
+backbones with coordinate noise off and a fixed decoding order, and writes what
+it saw to <code>crates/opendna-design/tests/data/proteinmpnn_reference.json</code>. The
+tests read that file, so they need no Python and run in CI.</p>
+<p>The fixture was checked against the outside world before anything was pinned to
+it: it recovers <strong>56.5%</strong> of crambin's native sequence and <strong>60.5%</strong> of
+ubiquitin's from the backbone alone, against a published median around 45–52%.
+Wrong weights or a mistaken featurisation would land near 5%, so it is
+measuring the model it claims to. Crambin is 46 residues and ubiquitin 76,
+which puts fixtures either side of the 48-neighbour clamp — that clamp is a
+branch, and an untested branch in a neighbour list is a wrong model that still
+produces numbers.</p>
+<p>Two things worth knowing before the rest is written. The 25 atom-pair
+distances are <em>ordered</em>: <code>Ca-N</code> and <code>N-Ca</code> are different features, because a
+pair is gathered against the first atom's neighbour list and neighbours are not
+symmetric — read as an unordered set it halves to 15 and the edge vector comes
+out 240 wide where the weights expect 400. And the radial basis centres span
+<code>[2, 22] Å</code> stepping by <code>(max-min)/(count-1)</code> while their width is
+<code>(max-min)/count</code>, so centres and width do not quite line up; that is what the
+reference does, and reproducing the model means reproducing it rather than
+correcting it.</p>
+<p>The weights are not redistributed here. <code>v_48_020.pt</code> comes from the reference
+repository, and both scripts check its SHA-256 rather than trusting a file that
+happens to be in the right place.</p>
 <p><strong>6. Docking, integrated.</strong> AutoDock Vina through the adapter. A scoring
 function and a conformational search written here would be a worse Vina.</p>
 <p><strong>7. Molecular dynamics, integrated.</strong> OpenMM through the adapter, which means
