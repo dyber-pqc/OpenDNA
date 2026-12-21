@@ -2417,6 +2417,7 @@ dependencies = [
  "candle-core",
  "candle-nn",
  "opendna-core",
+ "rand 0.10.3",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

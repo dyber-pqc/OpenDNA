@@ -441,9 +441,38 @@ cost of the specific mistake each bound exists to catch. An estimate in a
 tolerance comment is a claim about what the test proves, and it should not be
 a guess.
 
-Still to write: the autoregressive sampler, which is what designs a sequence
-the model has not been shown, and the `opendna design` command on top of it.
-Everything up to and including scoring is done.
+**The sampler is written, and the model now designs.** Greedy decoding recovers
+50.0% of crambin's native sequence and 55.3% of ubiquitin's — and, as it should,
+these are *not* the sequences scoring produces. Each position is judged against
+the residues actually chosen before it rather than against a sequence handed
+over in advance; if the two agreed it would mean the feedback never reaches the
+next position, which is the whole mechanism.
+
+Sampling has no deterministic reference to compare against, so the machinery
+underneath it is checked instead. Feed the one-position-at-a-time decoder the
+true residue at every step and it is solving exactly the problem the all-at-once
+path solves, so the two must agree — and they do, to **2.9e-6**, sharing no
+code beyond the encoder. That makes the sampler trustworthy without a fixture
+of its own.
+
+**That test found a real bug rather than confirming an expectation.** Sampling
+exponentiated `log_prob / temperature` directly, so at a temperature of 1e-4 a
+log-probability of −2 became `exp(−20000)`: every weight underflowed to zero,
+the total went to zero, and the draw fell through to the first residue in the
+alphabet at every position. The output was a plausible poly-alanine sequence
+and not an error — exactly the failure this project's rules exist to prevent,
+produced by my own code. Subtracting the largest log-probability before
+exponentiating fixes it, and a guard on a non-finite or zero total covers the
+rest. The test is written at a temperature nobody would choose, which is why it
+caught it.
+
+Also worth recording, since assuming the previous major version would have been
+silently wrong: `rand` 0.10 moved the convenience methods onto a new `RngExt`
+trait, leaving `rand::Rng` as the low-level core trait. Code written against
+0.9 does not fail to sample — it fails to compile, which is the good outcome.
+
+Still to write: the `opendna design` command, the manifest entry and the
+documentation. The model itself is done.
 
 That order was deliberate. A port of somebody else's trained model is only
 worth having if it reproduces that model, so the first thing built was the

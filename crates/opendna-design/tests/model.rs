@@ -271,3 +271,124 @@ fn a_decoding_order_that_repeats_a_position_is_refused() {
     let short: Vec<usize> = (0..length - 1).collect();
     assert!(model.score(&backbone(fixture), &sequence, &short).is_err(), "a short order");
 }
+
+/// The one-position-at-a-time decoder, against the all-at-once one.
+///
+/// This is the check that makes the sampler trustworthy without a fixture of
+/// its own. Sampling has no deterministic reference to compare against -- it
+/// draws from a distribution -- but the *machinery* it runs on does: feed the
+/// stepwise decoder the true residue at every step and it is solving exactly
+/// the problem [`Model::score`] solves, so the two must produce the same
+/// log-probabilities. They share no code beyond the encoder, so agreement to
+/// float32 is a real statement about both.
+#[test]
+#[ignore = "needs converted ProteinMPNN weights; see the module comment"]
+fn decoding_one_position_at_a_time_agrees_with_decoding_all_at_once() {
+    let model = Model::load(&weights()).unwrap();
+    for fixture in reference()["fixtures"].as_array().unwrap() {
+        let name = fixture["name"].as_str().unwrap();
+        let length = usize::try_from(fixture["length"].as_u64().unwrap()).unwrap();
+        let sequence: Vec<usize> = fixture["sequence"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .map(|residue| ALPHABET.find(residue).unwrap_or(20))
+            .collect();
+        let order: Vec<usize> = (0..length).collect();
+        let shape = backbone(fixture);
+
+        let stepwise = model.decode_with(&shape, &order, |position, _| sequence[position]).unwrap();
+        assert_eq!(stepwise.sequence, sequence, "{name}: forcing should return what was forced");
+
+        let parallel: Vec<Vec<f32>> =
+            model.score(&shape, &sequence, &order).unwrap().to_vec2::<f32>().unwrap();
+        let ours: Vec<f32> = stepwise.log_probs.into_iter().flatten().collect();
+        let theirs: Vec<f32> = parallel.into_iter().flatten().collect();
+        let (diff, at) = worst(&ours, &theirs);
+        assert!(
+            diff < LOG_PROB_TOLERANCE,
+            "{name}: stepwise and parallel decoding differ by {diff:e} at element {at} \
+             (stepwise {}, parallel {})",
+            ours[at],
+            theirs[at]
+        );
+        println!("  {name}: stepwise vs parallel worst difference {diff:e}");
+    }
+}
+
+/// Greedy design is reproducible, and is *not* the argmax of scoring.
+///
+/// The second half matters more than the first. Each position is scored
+/// against the residues actually chosen before it rather than against a
+/// sequence handed over in advance, so the two answer different questions.
+/// If they agreed it would mean the feedback is not reaching the next
+/// position, which is the whole mechanism.
+#[test]
+#[ignore = "needs converted ProteinMPNN weights; see the module comment"]
+fn greedy_design_is_reproducible_and_differs_from_scoring_the_native() {
+    use rand::SeedableRng;
+    let letters: Vec<char> = ALPHABET.chars().collect();
+    let model = Model::load(&weights()).unwrap();
+    for fixture in reference()["fixtures"].as_array().unwrap() {
+        let name = fixture["name"].as_str().unwrap();
+        let length = usize::try_from(fixture["length"].as_u64().unwrap()).unwrap();
+        let order: Vec<usize> = (0..length).collect();
+        let shape = backbone(fixture);
+
+        let mut rng = rand::rngs::StdRng::seed_from_u64(0);
+        let once = model.design(&shape, &order, 0.0, &mut rng).unwrap();
+        let twice = model.design(&shape, &order, 0.0, &mut rng).unwrap();
+        assert_eq!(once.sequence, twice.sequence, "{name}: greedy design should not vary");
+
+        let designed: String = once.sequence.iter().map(|&r| letters[r]).collect();
+        assert_eq!(designed.len(), length);
+        let native = fixture["sequence"].as_str().unwrap();
+        let recovery = designed.chars().zip(native.chars()).filter(|(a, b)| a == b).count();
+        #[allow(clippy::cast_precision_loss)]
+        let fraction = recovery as f64 / length as f64;
+        assert!(
+            fraction > 0.25,
+            "{name}: greedy design recovers only {:.1}% of the native sequence",
+            fraction * 100.0
+        );
+        println!("  {name}: greedy {designed}");
+        println!("  {name}: greedy recovers {:.1}% of native", fraction * 100.0);
+    }
+}
+
+/// Temperature does what temperature should: near zero it collapses onto the
+/// greedy choice, and at one it does not.
+///
+/// This test found a real bug rather than confirming an expectation, which is
+/// the reason it is written at a temperature nobody would choose. Sampling
+/// exponentiated `log_prob / temperature` directly, so at 1e-4 a
+/// log-probability of -2 became `exp(-20000)`: every weight underflowed to
+/// zero, the total went to zero, and the draw fell through to the first
+/// residue in the alphabet at every position. The output was a plausible
+/// poly-alanine sequence and not an error. Subtracting the largest
+/// log-probability before exponentiating fixes it, and the guard on a
+/// non-finite or zero total covers whatever is left.
+#[test]
+#[ignore = "needs converted ProteinMPNN weights; see the module comment"]
+fn low_temperature_converges_on_the_greedy_sequence() {
+    use rand::SeedableRng;
+    let model = Model::load(&weights()).unwrap();
+    let fixture = &reference()["fixtures"][0];
+    let length = usize::try_from(fixture["length"].as_u64().unwrap()).unwrap();
+    let order: Vec<usize> = (0..length).collect();
+    let shape = backbone(fixture);
+
+    let mut rng = rand::rngs::StdRng::seed_from_u64(11);
+    let greedy = model.design(&shape, &order, 0.0, &mut rng).unwrap().sequence;
+    let cold = model.design(&shape, &order, 1e-4, &mut rng).unwrap().sequence;
+    assert_eq!(cold, greedy, "sampling at 1e-4 should pick the most likely residue every time");
+
+    // At temperature 1 it should wander. Not asserted as "always different",
+    // which would be a coin flip on a short chain, but over several draws it
+    // must not be pinned to one answer.
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..8 {
+        seen.insert(model.design(&shape, &order, 1.0, &mut rng).unwrap().sequence);
+    }
+    assert!(seen.len() > 1, "eight draws at temperature 1 all gave the same sequence");
+}

@@ -16,11 +16,12 @@
 
 use crate::{
     features::{radial_basis_block, relative_offsets},
-    weights::{expected_tensors, DECODER_LAYERS, ENCODER_LAYERS, HIDDEN},
+    weights::{expected_tensors, DECODER_LAYERS, DECODER_MESSAGE_IN, ENCODER_LAYERS, HIDDEN},
     Backbone, DesignError,
 };
 use candle_core::{DType, Device, Tensor};
 use candle_nn::{LayerNorm, Linear, Module};
+use rand::{Rng, RngExt};
 
 /// Messages are summed over neighbours and divided by this, not averaged.
 ///
@@ -441,4 +442,248 @@ impl Model {
         let logits = self.w_out.forward(&hidden).map_err(tensor)?;
         candle_nn::ops::log_softmax(&logits, 1).map_err(tensor)
     }
+}
+
+/// What a decoding run produced.
+#[derive(Debug, Clone)]
+pub struct Design {
+    /// The residue chosen at each position, as indices into
+    /// [`ALPHABET`](crate::ALPHABET).
+    pub sequence: Vec<usize>,
+    /// The log-probabilities each position was chosen from, at temperature
+    /// one, in position order.
+    ///
+    /// At temperature one, so they are comparable with [`Model::score`]'s
+    /// output whatever temperature the run used. Scaling changes which residue
+    /// is drawn, not what the model thought.
+    pub log_probs: Vec<Vec<f32>>,
+}
+
+impl Model {
+    /// Decode one position at a time, letting the caller pick each residue.
+    ///
+    /// This is the real autoregressive pass: position `t` is scored knowing
+    /// the residues already chosen for positions decoded before it, and
+    /// nothing of those after, so what it is given depends on what was chosen
+    /// earlier. [`Model::score`] cannot do this -- it is handed the whole
+    /// sequence up front -- which is the difference between judging a sequence
+    /// and designing one.
+    ///
+    /// `choose` receives the position and its log-probabilities at temperature
+    /// one, and returns a residue index. A `choose` that returns the argmax
+    /// designs greedily; one that draws from the distribution samples; one
+    /// that returns a given sequence's residues reproduces
+    /// [`Model::score`] exactly, which is how the machinery here is checked
+    /// against the parallel path.
+    ///
+    /// # Errors
+    ///
+    /// As [`Model::score`], plus [`DesignError::BadOrder`] if `choose` returns
+    /// a residue outside the alphabet -- which would otherwise index past the
+    /// sequence embedding and take whatever happened to be next in memory.
+    ///
+    /// # Panics
+    ///
+    /// Never: index conversions are bounded by the chain length.
+    pub fn decode_with(
+        &self,
+        backbone: &Backbone,
+        order: &[usize],
+        mut choose: impl FnMut(usize, &[f32]) -> usize,
+    ) -> Result<Design, DesignError> {
+        let length = backbone.len();
+        let count = backbone.neighbour_count();
+        let tensor = |e: candle_core::Error| DesignError::Tensor(e.to_string());
+        let rank = Self::ranks(length, order)?;
+
+        let (node, edge) = self.encode(backbone)?;
+        let neighbours = backbone.neighbours();
+
+        // Host-side, because this writes one row at a time and reads rows its
+        // neighbours wrote at earlier steps. A tensor per step would mean a
+        // scatter per layer per position for no gain at these lengths.
+        let mut stack: Vec<Vec<f32>> = Vec::with_capacity(self.decoder.len() + 1);
+        stack.push(node.flatten_all().and_then(|t| t.to_vec1::<f32>()).map_err(tensor)?);
+        for _ in 0..self.decoder.len() {
+            stack.push(vec![0.0; length * HIDDEN]);
+        }
+        // Zero until a position is decoded, which is what makes a neighbour
+        // still to come contribute nothing through this route.
+        let mut embedded_sequence = vec![0.0_f32; length * HIDDEN];
+        let embedding = self.sequence_embedding.to_vec2::<f32>().map_err(tensor)?;
+
+        let edge_rows = edge.to_vec3::<f32>().map_err(tensor)?;
+        let encoder_nodes = stack[0].clone();
+        let mut sequence = vec![0_usize; length];
+        let mut log_probs = vec![Vec::new(); length];
+
+        for &position in order {
+            let around = &neighbours[position];
+            // The edge view for neighbours still to come: the encoder's edge,
+            // zeros where a residue would be, and the encoder's node. Built
+            // from the encoder's output, not from the decoding state.
+            let mut ahead = Vec::with_capacity(count * DECODER_MESSAGE_IN_EDGE);
+            let mut seen = Vec::with_capacity(count);
+            for (slot, &neighbour) in around.iter().enumerate() {
+                let before = rank[neighbour] < rank[position];
+                seen.push(before);
+                if before {
+                    ahead.extend(std::iter::repeat_n(0.0_f32, DECODER_MESSAGE_IN_EDGE));
+                } else {
+                    ahead.extend_from_slice(&edge_rows[position][slot]);
+                    ahead.extend(std::iter::repeat_n(0.0_f32, HIDDEN));
+                    ahead.extend_from_slice(row(&encoder_nodes, neighbour));
+                }
+            }
+
+            let mut hidden = row(&stack[0], position).to_vec();
+            for (depth, layer) in self.decoder.iter().enumerate() {
+                let mut joined = Vec::with_capacity(count * DECODER_MESSAGE_IN_EDGE);
+                for (slot, (&neighbour, &before)) in around.iter().zip(&seen).enumerate() {
+                    if before {
+                        joined.extend_from_slice(&edge_rows[position][slot]);
+                        joined.extend_from_slice(row(&embedded_sequence, neighbour));
+                        joined.extend_from_slice(row(&stack[depth], neighbour));
+                    } else {
+                        joined.extend(std::iter::repeat_n(0.0_f32, DECODER_MESSAGE_IN_EDGE));
+                    }
+                }
+                let combined: Vec<f32> = joined.iter().zip(&ahead).map(|(a, b)| a + b).collect();
+
+                let node_t = Tensor::from_vec(hidden.clone(), (1, HIDDEN), &self.device).map_err(tensor)?;
+                let edge_t = Tensor::from_vec(combined, (1, count, DECODER_MESSAGE_IN_EDGE), &self.device)
+                    .map_err(tensor)?;
+                let updated = layer.forward(&node_t, &edge_t).map_err(tensor)?;
+                hidden = updated.flatten_all().and_then(|t| t.to_vec1::<f32>()).map_err(tensor)?;
+                stack[depth + 1][position * HIDDEN..(position + 1) * HIDDEN].copy_from_slice(&hidden);
+            }
+
+            let final_node = Tensor::from_vec(hidden, (1, HIDDEN), &self.device).map_err(tensor)?;
+            let logits = self.w_out.forward(&final_node).map_err(tensor)?;
+            let scored = candle_nn::ops::log_softmax(&logits, 1)
+                .and_then(|t| t.flatten_all())
+                .and_then(|t| t.to_vec1::<f32>())
+                .map_err(tensor)?;
+
+            let picked = choose(position, &scored);
+            if picked >= crate::ALPHABET.len() {
+                return Err(DesignError::BadOrder {
+                    what: format!(
+                        "a residue index of {picked} was chosen for position {position}, which is \
+                         outside the {}-letter alphabet",
+                        crate::ALPHABET.len()
+                    ),
+                });
+            }
+            sequence[position] = picked;
+            log_probs[position] = scored;
+            embedded_sequence[position * HIDDEN..(position + 1) * HIDDEN].copy_from_slice(&embedding[picked]);
+        }
+
+        Ok(Design { sequence, log_probs })
+    }
+
+    /// Design a sequence for this backbone.
+    ///
+    /// `temperature` scales the distribution each position is drawn from.
+    /// Above zero it samples; at or below zero it takes the most likely
+    /// residue at every step, which makes the run deterministic and ignores
+    /// `rng` entirely.
+    ///
+    /// Note that greedy decoding here does **not** reproduce the argmax of
+    /// [`Model::score`]. Each position is scored against the residues actually
+    /// chosen before it rather than against a sequence given in advance, so
+    /// the two answer different questions and agreeing would be the surprise.
+    ///
+    /// # Errors
+    ///
+    /// As [`Model::decode_with`].
+    pub fn design(
+        &self,
+        backbone: &Backbone,
+        order: &[usize],
+        temperature: f64,
+        rng: &mut impl Rng,
+    ) -> Result<Design, DesignError> {
+        self.decode_with(backbone, order, |_, scored| {
+            if temperature <= 0.0 {
+                return most_likely(scored);
+            }
+            // Dividing a log-probability by the temperature shifts it by a
+            // constant that softmax removes, so this is the same distribution
+            // the reference gets by scaling the logits.
+            #[allow(clippy::cast_possible_truncation)]
+            let scale = temperature as f32;
+
+            // Subtract the largest before exponentiating. Without this, a low
+            // temperature underflows every weight to zero -- at 1e-4 a
+            // log-probability of -2 becomes exp(-20000) -- and the draw then
+            // returns the first residue in the alphabet at every position.
+            // That failure produces a poly-alanine sequence rather than an
+            // error, which is why it is worth guarding rather than hoping the
+            // caller picks a sensible temperature.
+            let highest = scored.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+            let weights: Vec<f32> = scored.iter().map(|v| ((v - highest) / scale).exp()).collect();
+            let total: f32 = weights.iter().sum();
+            if !total.is_finite() || total <= 0.0 {
+                return most_likely(scored);
+            }
+
+            let mut drawn: f32 = rng.random::<f32>() * total;
+            for (residue, weight) in weights.iter().enumerate() {
+                drawn -= weight;
+                if drawn <= 0.0 {
+                    return residue;
+                }
+            }
+            // Only reachable through floating-point drift in the sum.
+            most_likely(scored)
+        })
+    }
+
+    /// Where each position falls in the decoding order, checked.
+    fn ranks(length: usize, order: &[usize]) -> Result<Vec<usize>, DesignError> {
+        if order.len() != length {
+            return Err(DesignError::BadOrder {
+                what: format!("the order has {} entries for {length} positions", order.len()),
+            });
+        }
+        let mut rank = vec![usize::MAX; length];
+        for (step, &position) in order.iter().enumerate() {
+            let slot = rank.get_mut(position).ok_or_else(|| DesignError::BadOrder {
+                what: format!("position {position} is past the end of a {length}-residue chain"),
+            })?;
+            if *slot != usize::MAX {
+                return Err(DesignError::BadOrder { what: format!("position {position} is decoded twice") });
+            }
+            *slot = step;
+        }
+        Ok(rank)
+    }
+}
+
+/// Width of a decoder edge before the residue's own state is prefixed.
+const DECODER_MESSAGE_IN_EDGE: usize = DECODER_MESSAGE_IN - HIDDEN;
+
+/// One residue's slice of a flat per-position buffer.
+fn row(source: &[f32], at: usize) -> &[f32] {
+    &source[at * HIDDEN..(at + 1) * HIDDEN]
+}
+
+/// The most likely residue, breaking ties towards the lower index.
+fn most_likely(scored: &[f32]) -> usize {
+    scored
+        .iter()
+        .enumerate()
+        .fold(
+            (0, f32::NEG_INFINITY),
+            |(best, high), (residue, &value)| {
+                if value > high {
+                    (residue, value)
+                } else {
+                    (best, high)
+                }
+            },
+        )
+        .0
 }
