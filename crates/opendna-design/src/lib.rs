@@ -39,6 +39,10 @@
 //! right place. A reference generated from weights nobody can identify would
 //! pin this port to a number with no provenance.
 
+pub mod graph;
+
+pub use graph::{Backbone, ResidueBackbone};
+
 use opendna_core::Vec3;
 
 /// SHA-256 of the weight file this port is written against.
@@ -221,6 +225,23 @@ pub enum DesignError {
         name: String,
         /// Which atom is absent.
         atom: &'static str,
+    },
+
+    /// The structure has no chain by that name.
+    ///
+    /// Names what it does have, because the usual cause is a structure whose
+    /// chains are labelled differently from the one asked for, and a bare
+    /// "not found" leaves the caller guessing.
+    #[error("no chain {wanted:?} in this structure; it has {}", if found.is_empty() {
+        "no chains at all".to_string()
+    } else {
+        found.join(", ")
+    })]
+    NoSuchChain {
+        /// The chain that was asked for.
+        wanted: String,
+        /// The chains the structure actually has.
+        found: Vec<String>,
     },
 }
 

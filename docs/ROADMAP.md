@@ -319,10 +319,28 @@ inverse folding is a real capability rather than a wrapper. It needs a backbone
 as input, which tranche 3 now produces.
 
 What exists is `crates/opendna-design`: the specification, read out of the
-reference implementation rather than guessed, and the backbone geometry it
-applies to. **Nothing designs a sequence yet.** The featurisation, the three
-encoder layers, the three decoder layers and the autoregressive sampler are all
-still to write.
+reference implementation rather than guessed, the backbone geometry it applies
+to, and the neighbour graph the whole model hangs off. **Nothing designs a
+sequence yet.** The edge features, the three encoder layers, the three decoder
+layers and the autoregressive sampler are all still to write.
+
+The graph is the part that is finished and checked. `Backbone` reads a chain
+out of a parsed structure — erroring on a residue with an incomplete backbone
+rather than inventing a coordinate or dropping it quietly — derives the virtual
+beta carbon, and builds each residue's nearest neighbours by alpha-carbon
+distance. That list is compared index for index against the reference's for
+both committed structures, which covers the distance epsilon, the
+smallest-first selection, the tie-break and the length clamp in one assertion.
+The test was confirmed to fail when the graph is built from the wrong atom.
+
+One practical limit shapes what can be checked next, and it is worth knowing
+before the next stage rather than during it. The fixture's `features.E` is the
+edge tensor *after* the embedding layer and its normalisation, so reproducing
+it needs the weights, which are not redistributed here. The neighbour list is
+the weight-free part, which is why it could be validated now. Checking the
+radial basis and positional encodings end to end will need either the fixture
+extended with the raw pre-embedding block or the weights loaded — the former is
+better, since it keeps the geometry checkable without a download.
 
 That order was deliberate. A port of somebody else's trained model is only
 worth having if it reproduces that model, so the first thing built was the
