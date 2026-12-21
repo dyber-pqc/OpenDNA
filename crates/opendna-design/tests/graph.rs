@@ -191,7 +191,8 @@ fn an_incomplete_residue_is_an_error_that_names_the_atom() {
         }
         other @ (DesignError::NoSuchChain { .. }
         | DesignError::Checkpoint { .. }
-        | DesignError::Tensor(_)) => panic!("wrong error: {other}"),
+        | DesignError::Tensor(_)
+        | DesignError::BadOrder { .. }) => panic!("wrong error: {other}"),
     }
     assert!(error.to_string().contains('O'), "the message should name the atom: {error}");
 }

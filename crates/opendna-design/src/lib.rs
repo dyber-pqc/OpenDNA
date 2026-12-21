@@ -264,6 +264,17 @@ pub enum DesignError {
     /// A tensor operation failed, which at this point means a bug here.
     #[error("a tensor operation failed, which is a defect in this crate: {0}")]
     Tensor(String),
+
+    /// The decoding order or the sequence does not fit the chain.
+    ///
+    /// Checked rather than trusted. A repeated position in the order would let
+    /// that position see itself through a neighbour, which does not fail --
+    /// it reads as a better model than the one being run.
+    #[error("this cannot be decoded: {what}")]
+    BadOrder {
+        /// What is wrong with it.
+        what: String,
+    },
 }
 
 #[cfg(test)]

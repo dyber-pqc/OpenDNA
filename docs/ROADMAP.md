@@ -413,10 +413,37 @@ start at **zero**. Every residue begins knowing nothing and all of it arrives
 over edges. Seeding them from anything else — a sequence embedding, say —
 produces a model that runs and is not this one.
 
-Still to write: the three decoder layers and the autoregressive sampler, then
-the `opendna design` command. The decoder's comparison target is the
-log-probabilities the fixture already holds in full, so it will be checkable to
-the same standard, and in the same place — locally, not in CI.
+**The decoder is written, and the port reproduces the model.** Scoring a
+sequence against a backbone — featurisation, both halves of the network, the
+ordering mask and the output head — agrees with the reference to **2.3e-5**
+over 2,562 log-probabilities, and the designed sequences come out identical to
+the reference's character for character, for both structures.
+
+The same caveat as the encoder applies and is the reason it is repeated here:
+those checks need the weights, so they are `#[ignore]`d and CI does not run
+them. The CI-checked count is still 265, with 15 ignored. **CI verifies the
+shapes; a local run verifies the numbers.**
+
+The ordering mask is where this stage could have gone quietly wrong. A
+position may see the residues at positions decoded before it and must see
+nothing of those after, which is implemented by comparing decode ranks — and
+comparing them with `<=` rather than `<` lets every position see its own
+residue. That failure does not look like a failure: the log-probabilities get
+*better*, because the model is handed the answer it is meant to infer. The test
+catches it at 1.5e-1, 735 times the tolerance, and the decoding order is
+checked to be a genuine permutation before anything runs, since a repeated
+position would do the same thing by another route.
+
+Two tolerance comments in this crate first carried estimates written before the
+test had been run, and both were wrong — 4e-6 against a real 3.1e-6, and 1.5e-5
+against a real 2.3e-5. Both now carry measured figures, along with the measured
+cost of the specific mistake each bound exists to catch. An estimate in a
+tolerance comment is a claim about what the test proves, and it should not be
+a guess.
+
+Still to write: the autoregressive sampler, which is what designs a sequence
+the model has not been shown, and the `opendna design` command on top of it.
+Everything up to and including scoring is done.
 
 That order was deliberate. A port of somebody else's trained model is only
 worth having if it reproduces that model, so the first thing built was the
