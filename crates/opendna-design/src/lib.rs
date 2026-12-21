@@ -41,6 +41,7 @@
 
 pub mod features;
 pub mod graph;
+pub mod model;
 pub mod weights;
 
 pub use features::{radial_basis, radial_basis_block, relative_offsets, RBF_WIDTH};
@@ -246,6 +247,23 @@ pub enum DesignError {
         /// The chains the structure actually has.
         found: Vec<String>,
     },
+
+    /// The checkpoint will not load, or is not the model this build expects.
+    ///
+    /// Every tensor is checked against the expected shapes before any is used,
+    /// so this is raised at load time rather than part-way through a forward
+    /// pass, where a shape error names no cause.
+    #[error("the checkpoint at {path} cannot be used: {what}")]
+    Checkpoint {
+        /// Where the file is.
+        path: String,
+        /// What is wrong with it.
+        what: String,
+    },
+
+    /// A tensor operation failed, which at this point means a bug here.
+    #[error("a tensor operation failed, which is a defect in this crate: {0}")]
+    Tensor(String),
 }
 
 #[cfg(test)]

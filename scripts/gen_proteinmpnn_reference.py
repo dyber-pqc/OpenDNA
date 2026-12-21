@@ -230,6 +230,7 @@ def main() -> None:
     model.eval()
 
     fixtures = []
+    encoder_nodes = []
     for pdb in args.structures:
         sequence, backbone = read_backbone(pdb)
         length = len(sequence)
@@ -295,6 +296,26 @@ def main() -> None:
             gathered = reference.gather_edges(raw_offset[:, :, :, None], edge_index)[:, :, :, 0]
             clamped = torch.clip(gathered + MAX_RELATIVE_OFFSET, 0, 2 * MAX_RELATIVE_OFFSET)
 
+            # The encoder's output, re-running its loop so the intermediate is
+            # in hand. `forward` returns only log-probabilities, and a port
+            # debugged against nothing but the final number is a port debugged
+            # by bisection over six layers.
+            #
+            # Note where the node features start: zeros. Every node begins
+            # knowing nothing, and all of it arrives over edges. A port that
+            # seeds them from anything else -- a sequence embedding, say --
+            # produces plausible output and the wrong model.
+            node = torch.zeros(
+                (edges.shape[0], edges.shape[1], edges.shape[-1]), device=edges.device
+            )
+            edge = model.W_e(edges)
+            attend = reference.gather_nodes(mask.unsqueeze(-1), edge_index).squeeze(-1)
+            attend = mask.unsqueeze(-1) * attend
+            for encoder in model.encoder_layers:
+                node, edge = encoder(node, edge, edge_index, mask, attend)
+            captured["encoder.h_V"] = node
+            captured["encoder.h_E"] = edge
+
             log_probs = model(
                 coords,
                 indices,
@@ -308,6 +329,7 @@ def main() -> None:
             )
 
         probs = log_probs[0].numpy().astype(np.float32)
+        encoder_nodes.append(captured["encoder.h_V"][0])
         fixtures.append(
             {
                 "name": pdb.stem,
@@ -337,10 +359,18 @@ def main() -> None:
                 "intermediates": {k: summarise(k, v) for k, v in captured.items()},
                 "log_probs": [[round(float(v), 6) for v in row] for row in probs],
                 "argmax": "".join(ALPHABET[int(i)] for i in probs.argmax(axis=1)),
+                "encoder_h_V_file": f"{pdb.stem}_encoder_h_V.f32",
             }
         )
 
     args.out.mkdir(parents=True, exist_ok=True)
+    for fixture, node in zip(fixtures, encoder_nodes):
+        # Raw little-endian f32, as the ESM-2 fixtures do it: 128 floats per
+        # residue is 39 KB for these two structures, where the same numbers as
+        # rounded JSON would be five times that and less exact.
+        (args.out / f"{fixture['name']}_encoder_h_V.f32").write_bytes(
+            node.numpy().astype("<f4").tobytes()
+        )
     document = {
         "generated_by": "scripts/gen_proteinmpnn_reference.py",
         "reference_sha256": REFERENCE_SHA,

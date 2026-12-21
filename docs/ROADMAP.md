@@ -386,11 +386,37 @@ for tensors the file does not contain. And the decoder's message function is
 sequence embedding — that extra width is how information about already-decoded
 positions reaches the positions still to come.
 
-Still to write: the three encoder layers, the three decoder layers and the
-autoregressive sampler. From here the comparison target is `features.E` and the
-log-probabilities the fixture already holds in full, which do need the weights
-present — so those stages can be checked locally but not in CI, and the roadmap
-should say so rather than implying the whole port is CI-verified.
+The encoder is written and reproduces the reference. Over both structures its
+worst of 15,616 output values differs by **3.1e-6** against activations
+reaching 3.7, which is float32 accumulation order and not a discrepancy.
+
+**That check does not run in CI, and this is the point at which "verified" needs
+qualifying.** It needs the weights, so it is `#[ignore]`d like the ESM-2
+reference tests beside it, and this stage therefore adds no CI-checked tests at
+all — the count stays at 265, with two more ignored. What CI still checks is
+that the shapes this port expects are the checkpoint's. What it cannot check is
+that the numbers are right. Anyone reading the badge should know the difference.
+
+Two details were worth measuring rather than assuming, and the tolerance
+comment now carries the measured figures instead of estimates. Candle names the
+fast tanh approximation to GELU `gelu` and the exact error-function form
+`gelu_erf`, while `torch.nn.GELU()` defaults to the exact one — reaching for
+the obvious method gives the wrong function, and doing so shifts the worst
+element to 5.4e-3, sixty-eight times the tolerance. And messages are summed
+over neighbours then divided by a fixed 30, not averaged, while the graph has
+48 neighbours: a residue with fewer neighbours genuinely contributes a smaller
+update, and replacing that with a mean would be reasonable and would not be
+this model.
+
+One more thing the reference does that a port would not guess: node features
+start at **zero**. Every residue begins knowing nothing and all of it arrives
+over edges. Seeding them from anything else — a sequence embedding, say —
+produces a model that runs and is not this one.
+
+Still to write: the three decoder layers and the autoregressive sampler, then
+the `opendna design` command. The decoder's comparison target is the
+log-probabilities the fixture already holds in full, so it will be checkable to
+the same standard, and in the same place — locally, not in CI.
 
 That order was deliberate. A port of somebody else's trained model is only
 worth having if it reproduces that model, so the first thing built was the
