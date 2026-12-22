@@ -47,10 +47,85 @@ pub fn fetch(repo: &str) -> Result<Checkpoint, MlError> {
         return Ok(found);
     }
     let client = HFClientSync::new().map_err(|e| fail(e.to_string()))?;
+    match download(&client, owner, name) {
+        Ok(found) => Ok(found),
+        // A credential that is refused must not be worse than no credential.
+        // See `refused_credentials`.
+        Err((file, error)) if refused_credentials(&error) => {
+            eprintln!(
+                "The Hugging Face credentials on this machine were refused for {repo} ({error}). \
+                 Retrying without them, which works for a public repository. If {repo} is \
+                 private, refresh the token with `hf auth login`."
+            );
+            let anonymous = anonymous_client().map_err(|e| {
+                fail(format!("{file}: {error}, and a request without credentials could not be built: {e}"))
+            })?;
+            download(&anonymous, owner, name).map_err(|(file, second)| {
+                fail(format!("{file}: {error}. Retried without credentials and that failed too: {second}"))
+            })
+        }
+        Err((file, error)) => Err(fail(format!("{file}: {error}"))),
+    }
+}
+
+/// Fetch the required files through `client`, naming the one that failed.
+fn download(
+    client: &HFClientSync,
+    owner: &str,
+    name: &str,
+) -> Result<Checkpoint, (&'static str, hf_hub::HFError)> {
     let model = client.model(owner, name);
-    let get =
-        |file: &str| model.download_file().filename(file).send().map_err(|e| fail(format!("{file}: {e}")));
-    Ok(Checkpoint { config: get("config.json")?, weights: get("model.safetensors")? })
+    let get = |file: &'static str| model.download_file().filename(file).send().map_err(|e| (file, e));
+    Ok(Checkpoint { config: get(REQUIRED[0])?, weights: get(REQUIRED[1])? })
+}
+
+/// Whether the Hub rejected the credentials this machine sent.
+///
+/// This is worth a second attempt because of how the Hub answers a request
+/// carrying a token it does not accept: it refuses, rather than ignoring the
+/// token and serving a public file. So an expired token makes a *public*
+/// model unfetchable, and somebody with no token at all succeeds where the
+/// owner of a lapsed one fails. A real run on Linux hit exactly that --
+/// `opendna selftest` exited 3 fetching ESM-2, which anyone can download
+/// anonymously -- and that is the whole reason this exists.
+///
+/// It matches the typed variant rather than the message, so a wording change
+/// upstream cannot silently turn the retry off.
+fn refused_credentials(error: &hf_hub::HFError) -> bool {
+    matches!(error, hf_hub::HFError::AuthRequired { .. })
+}
+
+/// The name of the variable that turns off `hf-hub`'s implicit token lookup.
+const DISABLE_IMPLICIT_TOKEN: &str = "HF_HUB_DISABLE_IMPLICIT_TOKEN";
+
+/// A client that sends no credentials at all.
+///
+/// `hf-hub`'s builder can set a token and cannot clear one: left unset it
+/// falls back to `HF_TOKEN`, then a token file. The only documented way to
+/// get a client with no token is the variable above, which the builder reads
+/// while it is building. So this sets it, builds, and puts the environment
+/// back.
+///
+/// Mutating the environment is not free of risk and is not pretended to be.
+/// The lock makes the window safe against other threads of ours building a
+/// client; it cannot stop an unrelated thread *reading* that variable during
+/// it. The window is one builder call, the variable is read by nothing else
+/// in this program, and the alternative -- reimplementing the Hub's cache
+/// layout to fetch a file ourselves -- risks writing a wrong file into the
+/// cache, which is a worse failure than a narrow race on a variable nobody
+/// reads.
+fn anonymous_client() -> Result<HFClientSync, hf_hub::HFError> {
+    static ENVIRONMENT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _held = ENVIRONMENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    let saved = std::env::var_os(DISABLE_IMPLICIT_TOKEN);
+    std::env::set_var(DISABLE_IMPLICIT_TOKEN, "1");
+    let built = hf_hub::HFClient::builder().build_sync();
+    match saved {
+        Some(value) => std::env::set_var(DISABLE_IMPLICIT_TOKEN, value),
+        None => std::env::remove_var(DISABLE_IMPLICIT_TOKEN),
+    }
+    built
 }
 
 /// The files [`fetch`] needs from a checkpoint repository.
@@ -109,6 +184,25 @@ pub fn is_cached(repo: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn building_an_anonymous_client_puts_the_environment_back() {
+        // The retry works by setting a variable the builder reads. Leaving it
+        // set would turn every later request anonymous, including one to a
+        // private repository that needs the token -- a silent downgrade.
+        let before = std::env::var_os(DISABLE_IMPLICIT_TOKEN);
+        let _ = anonymous_client();
+        assert_eq!(std::env::var_os(DISABLE_IMPLICIT_TOKEN), before, "the variable was left changed");
+
+        std::env::set_var(DISABLE_IMPLICIT_TOKEN, "set-by-the-user");
+        let _ = anonymous_client();
+        assert_eq!(
+            std::env::var_os(DISABLE_IMPLICIT_TOKEN).as_deref(),
+            Some(std::ffi::OsStr::new("set-by-the-user")),
+            "a value the user set was not restored"
+        );
+        std::env::remove_var(DISABLE_IMPLICIT_TOKEN);
+    }
 
     #[test]
     fn a_repository_that_was_never_fetched_is_not_cached() {

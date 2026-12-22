@@ -26,13 +26,19 @@ it possible to check the two agree.
 
 `--format` takes `csv`, `tsv`, `json`, or `caid` for a CAID submission — see
 [CAID.md](CAID.md). With no `-o`, the table goes to standard output and
-progress goes to standard error, so a pipe stays clean.
+progress goes to standard error, so a pipe stays clean. `--caid-dir` writes
+the one-file-per-target layout CAID's harness reads, and needs `--format
+caid`.
 
 Sequences are read as written rather than validated against the twenty
 standard amino acids. Real target files contain selenocysteine, pyrrolysine
 and the ambiguity codes — CAID's own `DP03745` has a `U` at position 48 — and
 ESM-2 has distinct tokens for all of them, so collapsing them to `X` would
-feed the model a residue the file does not specify.
+feed the model a residue the file does not specify. A `-` is the exception:
+it is not a residue in any alphabet, and a file with one is either an aligned
+FASTA or CAID's reference file with its label lines still attached, so
+`predict` refuses it rather than scoring the gaps. [CAID.md](CAID.md) explains
+why it is not stripped for you.
 
 Heads are found via `--models`, then `$OPENDNA_MODELS`, then `./models`:
 

@@ -146,13 +146,21 @@ Ordered by how much it would change what somebody can conclude from a result.
   line existed, so the next opportunity is CAID5, which has no announced
   dates.
 
-  Worth knowing before then: CAID wants a *container*, CPU-only, that reads a
-  FASTA of many sequences and writes one file per protein as
-  `index residue score binary`. OpenDNA already builds a container image in CI
-  and `predict` already has a `caid` output format, so the distance from here
-  to a submittable entry is small -- registration, an email to
-  `caid@idpcentral.org`, and a run against the reference set. What it is not
-  is something that can be done retroactively for round 4.
+  CAID wants a *container*, CPU-only, that reads a FASTA of many sequences and
+  writes one file per protein as `index residue score binary`, under a
+  directory named for the flavour predicted. **`predict --caid-dir` now writes
+  that layout**, verified against all 319 CAID3 Disorder-PDB targets, so the
+  output side of the contract is done; see
+  [CAID.md](../crates/opendna-cli/CAID.md).
+
+  What remains is the container itself. CI builds an image, but it was built
+  around the CLI rather than around CAID's harness contract, and nobody has
+  run it against that contract: how the harness passes the input and output
+  paths, whether it runs with no network, and whether the 600 MB ESM-2
+  embedding model and the 3.4 MB heads are baked in rather than fetched. Their
+  harness also records per-sequence execution time, which nothing here
+  reports. Those are the open items, plus registration and an email to
+  `caid@idpcentral.org`. None of it can be done retroactively for round 4.
 - **Out-of-domain detection.** The disorder head's confidence predicts error,
   which is not the same thing: a sequence from a family it never saw can still
   produce a confident wrong answer. The one proxy tried here — whether a

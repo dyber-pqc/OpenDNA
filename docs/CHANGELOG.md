@@ -8,6 +8,86 @@ pre-1.0: the command-line interface, the file formats and the head metadata
 schema may still change between minor versions, and when they do it will be
 said here.
 
+## Unreleased
+
+Changes made after `v0.6.0-rc1` was tagged. Nothing here is in that tag.
+
+### Added — the layout a CAID submission is read from
+
+`predict --format caid --caid-dir out/` writes one file per target under
+`out/disorder/<accession>.caid`, which is the layout CAID's harness reads, with
+the provenance that cannot go inside those files in `out/provenance.txt`
+beside them. `-o` still writes the single document, and both can be given at
+once. Verified against all 319 CAID3 Disorder-PDB targets: every accession,
+every residue column against the reference sequence, every score at three
+decimals, and every binary call against the head's own threshold.
+
+A run that would leave a target behind from an earlier one into the same
+directory is refused, because the submission is the whole directory rather
+than the files the last run wrote. Re-running the same targets overwrites them
+and is allowed.
+
+This is the output half of a CAID entry. The container half is not done — CI
+builds an image, but it has never been run against CAID's harness contract,
+and the 600 MB embedding model would have to be inside it. See
+[CAID.md](../crates/opendna-cli/CAID.md), which now also records that our
+fourth column uses the head's calibrated threshold of 0.34 while their
+three-column path would derive a call at 0.5, so the two disagree on purpose.
+
+### Fixed — a refused Hugging Face token is no longer worse than none
+
+Running a released artefact on Linux with an expired Hugging Face OAuth token
+exited 3 with "Authentication required: OAuth token has expired" while
+fetching `facebook/esm2_t30_150M_UR50D` — a **public** model needing no
+credentials. Removing the token made the same machine work, so the stale
+credential was strictly worse than none. A fetch refused for its credentials
+is now retried without them, which is what works for a public repository, and
+says so on standard error. If the repository really is private, the message
+tells you to refresh the token.
+
+Verified by standing in for the Hub rather than by assertion: a server on
+localhost that refuses any request carrying an `Authorization` header, with
+`HF_ENDPOINT` pointed at it, so no network, no real token and no cache are
+involved. Disabling the retry makes that test fail, which was checked. A
+nonsense token will not reproduce the bug — the Hub ignores a malformed one
+and serves public files anyway, as a first attempt at testing this proved.
+
+### Fixed — the CAID checker rejected the CLI's own output
+
+`scripts/validate_caid.py` held the binary column to CAID's 0.5 convention.
+Calibration had moved this head's threshold to 0.34 and the CLI writes the
+column at that, so running the project's checker over the project's own `caid`
+output exited with "the binary column is not the published score thresholded
+at 0.5". Neither side was wrong on its own; they disagreed, which is what a
+second implementation is for. The checker now reads the threshold from
+`disorder.metadata.json`, or takes it as a third argument, and prints which it
+used.
+
+**A question this leaves open, for whoever submits.** The call we write is the
+head's own operating point. A scorer that derives its own call from 0.5
+instead gets a *different* one, and on the CAID3 set the 0.5 cut actually
+scores better — MCC 0.7292 against 0.7096 — because that set is nearly twice
+as positive as ours. Which threshold belongs in a submission is a judgment
+about the model, not a formatting detail, and nothing here makes it for you.
+AUROC and AUPRC do not depend on it.
+
+### Changed — `predict` refuses a sequence containing `-`
+
+`-` is not a residue in any alphabet, and a FASTA that has one is either
+aligned or is CAID's reference file with its label lines still attached. That
+second case was silent and is the reason for the change: the reference file is
+three lines per record, a FASTA reader strips the label line's digits as an
+old line-numbering convention, and the `-` characters survive to be appended
+to the sequence — 239 of the 319 CAID3 targets and 61,183 phantom positions.
+
+No published number came from this. `scripts/validate_caid.py` refuses a
+prediction whose length or residue column disagrees with the reference, so it
+fails loudly there instead of scoring. The refusal is for anyone scoring their
+own way, who would otherwise get a plausible-looking result. The dashes are
+not stripped for you, because for a genuinely aligned FASTA that would
+renumber every residue after the gap, and position is what a submission is
+joined on.
+
 ## v0.6.0-rc1 — 2026-11-16
 
 **A rewrite, not an upgrade.** Everything between `v0.5.0-rc1` and here
@@ -273,8 +353,7 @@ triaging a few hundred candidates.
   run exited 3 fetching ESM-2, which is a public model: because a lapsed token
   was present, the hub refused the request rather than serving it anonymously.
   A new user with no credentials succeeds where the owner with a stale one
-  fails. Retrying anonymously when a public repository rejects a token would
-  fix it and is not yet done.
+  fails. True of this tag; fixed after it, under Unreleased above.
 - **No signed installers.** Operating systems will warn. The release pipeline
   is wired for Windows Authenticode, Apple notarization and a GPG signature
   over the checksums, and uses whichever credentials are present, but none has

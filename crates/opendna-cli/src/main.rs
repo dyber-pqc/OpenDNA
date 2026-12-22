@@ -232,6 +232,22 @@ struct PredictArgs {
     /// and the chosen one is reported against that.
     #[arg(long)]
     min_confidence: Option<f64>,
+    /// For `--format caid` only: write one file per target into this
+    /// directory, in the layout CAID's harness expects.
+    ///
+    /// CAID runs a container over a FASTA of many targets and reads back one
+    /// file per protein, under a directory named for the predictor's flavour:
+    /// `<dir>/disorder/<accession>.caid`. `--output` writes every target into
+    /// one stream instead, which is the right shape for scoring a reference
+    /// set yourself and the wrong shape for a submission. This writes the
+    /// submission shape.
+    ///
+    /// The provenance that cannot go inside these files -- their parser reads
+    /// a leading comment as an accession -- is written once to
+    /// `<dir>/provenance.txt`, outside the flavour directory so their reader
+    /// never sees it.
+    #[arg(long)]
+    caid_dir: Option<PathBuf>,
 }
 
 /// Settings that apply to every subcommand.
@@ -1129,8 +1145,54 @@ fn read_request(input: &Path) -> Result<Request, Failure> {
     let proteins = opendna_io::fasta::read_raw(&text)
         .with_context(|| format!("parsing {} as FASTA", input.display()))
         .blame(Fault::Input)?;
+    no_gaps(&proteins, input)?;
     eprintln!("{} sequences from {}", proteins.len(), input.display());
     Ok(Request { proteins, text })
+}
+
+/// Refuse a sequence containing `-`, rather than scoring the dashes.
+///
+/// `opendna_io::fasta::read_raw` strips whitespace and digits and validates
+/// nothing else, deliberately: the library stays permissive because ESM-2 has
+/// real tokens for `U`, `O`, `B` and `Z` and collapsing them would feed the
+/// model something the file does not say. `-` is different. It is not a
+/// residue in any alphabet, and a file that has one is one of two things:
+///
+///   * an **aligned** FASTA, where the dashes are gaps. Scoring them produces
+///     a value for a position the protein does not have, and shifts every
+///     later position away from the residue it belongs to.
+///   * **CAID's reference file**, which is three lines per record -- header,
+///     sequence, then a per-residue label line of `0`, `1` and `-` for "not
+///     assessed". The digits of that line are stripped, so the dashes alone
+///     survive and are appended to the sequence. On the CAID3 Disorder-PDB
+///     set that is 239 of 319 targets and 61,183 phantom residues.
+///
+/// Both are silent. `scripts/validate_caid.py` happens to catch the second,
+/// because it refuses a prediction whose length or residue column disagrees
+/// with the reference -- which is why no published number came from a
+/// corrupted run -- but a person scoring their own way gets nonsense that
+/// looks like a result. Stripping the dashes instead would be worse: for an
+/// alignment it silently renumbers every residue, and position is exactly
+/// what CAID joins on.
+fn no_gaps(proteins: &[(String, String)], input: &Path) -> Result<(), Failure> {
+    for (header, sequence) in proteins {
+        let Some(at) = sequence.find('-') else { continue };
+        return Err(Failure {
+            fault: Fault::Input,
+            error: anyhow!(
+                "{}: {} has `-` at position {} of its sequence, and `-` is not a residue. If \
+                 this is an aligned FASTA, remove the gaps -- scoring them would give a value \
+                 for a position the protein does not have. If it is a CAID reference file, it \
+                 holds a label line of `0`, `1` and `-` after each sequence; pass the sequences \
+                 alone. Nothing here strips the dashes, because that would renumber every \
+                 residue after them and position is what a submission is joined on.",
+                input.display(),
+                caid::accession(header),
+                at + 1
+            ),
+        });
+    }
+    Ok(())
 }
 
 /// The models, loaded and verified.
@@ -1448,17 +1510,23 @@ fn scorable(task: Task, proteins: &[(String, String)], model: &Esm2) -> Result<(
     Ok(())
 }
 
-/// Run one prediction and record what produced it.
+/// Refuse the flag combinations nothing installed could make meaningful.
+///
+/// Separated from [`predict`] because all of it happens before the input is
+/// read and before six hundred megabytes of model are loaded: a typo in an
+/// argument should be reported in milliseconds, not after a minute of
+/// loading for a run that cannot start.
 ///
 /// # Errors
-/// If the input cannot be parsed, if the head is missing or corrupt, if the
-/// embedding model cannot be loaded, or if anything cannot be written. The
-/// [`Fault`] on the failure distinguishes the install's problems from the
-/// data's, because a caller can only act on the difference.
-fn predict(dir: &Path, global: Global, args: PredictArgs) -> Result<(), Failure> {
-    let PredictArgs { task, input, output, format, mutations, min_confidence, checkpoint, chunk } = args;
-    let started_utc = chrono::Utc::now();
-    let started = std::time::Instant::now();
+/// [`Fault::Usage`] for each, because each is the command line being wrong
+/// rather than the data or the machine.
+fn refuse_impossible_requests(
+    task: Task,
+    format: Format,
+    checkpoint: Option<&Path>,
+    caid_dir: Option<&Path>,
+    chunk: usize,
+) -> Result<(), Failure> {
     // Nothing installed can make this combination meaningful, so it is
     // refused before the input is even read.
     if format == Format::Caid && task != Task::Disorder {
@@ -1483,12 +1551,39 @@ fn predict(dir: &Path, global: Global, args: PredictArgs) -> Result<(), Failure>
             ),
         });
     }
+    // The directory layout is defined by CAID's harness, so it only means
+    // anything for the format that harness reads.
+    if caid_dir.is_some() && format != Format::Caid {
+        return Err(Failure {
+            fault: Fault::Usage,
+            error: anyhow!(
+                "--caid-dir writes the per-target layout CAID's harness reads, so it needs \
+                 --format caid. Use --output for any other format."
+            ),
+        });
+    }
     // Checked here rather than where the chunks are counted, so that a typo in
     // an argument is reported before six hundred megabytes of model have
     // loaded for a run that cannot start.
     if chunk == 0 {
         return Err(Failure { fault: Fault::Usage, error: anyhow!("--chunk must be at least 1") });
     }
+    Ok(())
+}
+
+/// Run one prediction and record what produced it.
+///
+/// # Errors
+/// If the input cannot be parsed, if the head is missing or corrupt, if the
+/// embedding model cannot be loaded, or if anything cannot be written. The
+/// [`Fault`] on the failure distinguishes the install's problems from the
+/// data's, because a caller can only act on the difference.
+fn predict(dir: &Path, global: Global, args: PredictArgs) -> Result<(), Failure> {
+    let PredictArgs { task, input, output, format, mutations, min_confidence, checkpoint, chunk, caid_dir } =
+        args;
+    let started_utc = chrono::Utc::now();
+    let started = std::time::Instant::now();
+    refuse_impossible_requests(task, format, checkpoint.as_deref(), caid_dir.as_deref(), chunk)?;
 
     let Request { proteins, text } = read_request(&input)?;
 
@@ -1544,7 +1639,7 @@ fn predict(dir: &Path, global: Global, args: PredictArgs) -> Result<(), Failure>
     };
 
     if format == Format::Caid {
-        let (rendered, rows) = write_caid(&ready, &proteins, budget, output.as_deref())?;
+        let (rendered, rows) = write_caid(&ready, &proteins, budget, output.as_deref(), caid_dir.as_deref())?;
         if let Some(path) = output.as_deref() {
             record(path, &rendered, rows, None)?;
         }
@@ -1681,6 +1776,7 @@ fn write_caid(
     proteins: &[(String, String)],
     budget: usize,
     output: Option<&Path>,
+    caid_dir: Option<&Path>,
 ) -> Result<(String, usize), Failure> {
     let Prepared { heads, model, device, prov, metadata, .. } = ready;
     let threshold = disorder_threshold(metadata);
@@ -1690,7 +1786,21 @@ fn write_caid(
         .map(|(header, residues)| (caid::accession(&header).to_string(), residues))
         .collect();
     let rendered = caid::render(&targets, threshold)?;
-    write_output(output, &rendered)?;
+    // The submission layout and the single document are both written when
+    // both are asked for: the one-file form is what you score a reference set
+    // with, the directory is what the harness reads, and wanting to keep the
+    // first while producing the second is ordinary.
+    if let Some(dir) = caid_dir {
+        let flavour = caid::write_targets(dir, &targets, threshold)?;
+        eprintln!("Wrote {} target file(s) to {}", targets.len(), flavour.display());
+        let sidecar = dir.join("provenance.txt");
+        std::fs::write(&sidecar, ready.prov.comment_block())
+            .with_context(|| format!("writing {}", sidecar.display()))?;
+        eprintln!("Wrote {}", sidecar.display());
+    }
+    if output.is_some() || caid_dir.is_none() {
+        write_output(output, &rendered)?;
+    }
     // The format cannot carry comments, so the provenance that every other
     // output embeds goes beside the file instead.
     eprint!("{}", prov.comment_block());

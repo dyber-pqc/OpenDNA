@@ -161,6 +161,51 @@ fn run_bare(args: &[&str]) -> (i32, String) {
     (output.status.code().unwrap_or(-1), said)
 }
 
+/// The input refusals `predict` makes before any model is loaded.
+///
+/// Both are checked against the compiled binary because both are about the
+/// shape of a file, not about a head: they must fire on a machine with no
+/// weights installed, which is where a reader's typo is cheapest to catch.
+#[test]
+fn predict_refuses_input_it_cannot_score_honestly() {
+    let base = scratch("predict-input");
+    let mut failures = Vec::new();
+
+    // A sequence with a gap. Scoring the dash would give a value for a
+    // position the protein does not have.
+    let aligned = base.join("aligned.fasta");
+    std::fs::write(&aligned, ">one\nMKT--AYIA\n").unwrap();
+    let (code, said) = run_bare(&["predict", "--task", "disorder", "-i", aligned.to_str().unwrap()]);
+    check(&mut failures, 4, "an aligned FASTA", code, "`-` is not a residue", &said);
+
+    // CAID's reference file is three lines per record. The digits of the
+    // label line are stripped as FASTA line numbers; its dashes are not, and
+    // would be appended to the sequence. 239 of the 319 CAID3 targets have
+    // one.
+    let reference = base.join("reference.fasta");
+    std::fs::write(&reference, ">DP00001\nMKTAYIA\n1111---\n").unwrap();
+    let (code, said) = run_bare(&["predict", "--task", "disorder", "-i", reference.to_str().unwrap()]);
+    check(&mut failures, 4, "a CAID reference file", code, "label line", &said);
+
+    // The submission layout belongs to one format.
+    let plain = base.join("plain.fasta");
+    std::fs::write(&plain, ">one\nMKTAYIA\n").unwrap();
+    let (code, said) = run_bare(&[
+        "predict",
+        "--task",
+        "disorder",
+        "--format",
+        "csv",
+        "-i",
+        plain.to_str().unwrap(),
+        "--caid-dir",
+        base.join("nowhere").to_str().unwrap(),
+    ]);
+    check(&mut failures, 2, "--caid-dir without --format caid", code, "--format caid", &said);
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// `humanness`'s share of the contract, which needs no heads and no engines.
 ///
 /// The case worth having is the last one: a table too narrow to express the
