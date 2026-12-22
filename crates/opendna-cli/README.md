@@ -582,19 +582,26 @@ a scoring function and a conformational search written here would be a worse
 Vina, and with no Vina installed this exits 3 naming what it looked for.
 
 ```bash
-opendna dock -r receptor.pdbqt -l ligand.pdbqt -o poses/ \
-  --center 15.190 53.903 16.917 --size 20 20 20
+opendna dock -r 1iep_receptor.pdbqt -l 1iep_ligand.pdbqt -o poses/ \
+  --center 15.190 53.903 16.917 --size 20 20 20 --seed 42
 ```
 
 ```text
-ligand.pdbqt (26 atoms) into receptor.pdbqt (4576 atoms, 312 of them in the box) through AutoDock Vina v1.2.5
+1iep_ligand.pdbqt (40 atoms) into 1iep_receptor.pdbqt (2702 atoms, 396 of them in the box) through AutoDock Vina v1.2.7
 Box: centre (15.190, 53.903, 16.917) A, size 20.000 x 20.000 x 20.000 A
-Running: /usr/local/bin/vina --receptor=/work/receptor.pdbqt --ligand=/work/ligand.pdbqt --out=/work/poses/engine/poses.pdbqt --scoring=vina --center_x=15.19 --center_y=53.903 --center_z=16.917 --size_x=20 --size_y=20 --size_z=20 --seed=0 --exhaustiveness=8 --num_modes=9
+Running: /usr/local/bin/vina --receptor=/work/1iep_receptor.pdbqt --ligand=/work/1iep_ligand.pdbqt --out=/work/poses/engine/poses.pdbqt --scoring=vina --center_x=15.19 --center_y=53.903 --center_z=16.917 --size_x=20 --size_y=20 --size_z=20 --seed=42 --exhaustiveness=8 --num_modes=9
 pose     affinity rmsd l.b. rmsd u.b.            centre (x, y, z)    outside
-   1      -13.230     0.000     0.000         15.11, 53.88, 16.94       0.00
-   2      -12.470     2.113     5.907         14.88, 54.02, 17.21       0.00
-   3      -11.980     1.871     2.604         15.44, 53.61, 16.52       0.31
+   1      -13.201     0.000     0.000         15.78, 53.14, 15.57       0.00
+   2      -11.269     3.019    12.414         17.03, 52.85, 15.92       0.00
+   3      -11.136     3.823    12.270         18.22, 52.08, 16.27       0.00
+   4      -10.416     2.481    12.518         16.54, 51.62, 16.49       0.00
 ```
+
+That is a real run, not an illustration: it is the imatinib example from
+AutoDock Vina's own repository, which is also where the box comes from, with
+the paths shortened. Upstream's committed solution for that system reads
+−13.234 kcal/mol where this reaches −13.201, which is the same pose within a
+stochastic search.
 
 The poses are written to `poses/poses.pdbqt`, which is the file Vina wrote,
 byte for byte, with a `.manifest.json` beside it. Everything the engine wrote

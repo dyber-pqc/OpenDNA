@@ -111,6 +111,12 @@ triaging a few hundred candidates.
 - `--checkpoint` records results as they are produced and continues an
   interrupted run from the last complete chunk. Verified byte-identical to an
   uninterrupted run, including after a real process kill.
+- `--engine-arg` can pass an engine's own flags again. Without clap's
+  `allow_hyphen_values` it refuses any value beginning with a dash, so
+  `--engine-arg --num-recycles` exited 2 with OpenDNA's usage rather than
+  reaching the engine — and nearly every argument worth passing through starts
+  with a dash. This affected `fold` from the start, including the example in
+  its own documentation, and was found by running `dock` against a real Vina.
 - `dock` docks a prepared ligand into a prepared receptor by driving an
   installed AutoDock Vina. It prepares nothing — PDBQT inputs come from Meeko
   and the ADFR suite — and chooses no search box, because the box decides which
@@ -229,13 +235,18 @@ triaging a few hundred candidates.
 - **One machine.** Every measurement in the documentation comes from a single
   Windows workstation with an RTX 2000 Ada. Cross-platform numerical agreement
   is untested.
-- **`dock` has never been run against a real AutoDock Vina here.** The flags,
-  the PDBQT reading and every refusal are exercised in CI against the compiled
-  binary with a stand-in engine, and the command line is built from the option
-  table in Vina's own `src/main/main.cpp` rather than from memory. What has not
-  happened is a run of the real program: no affinity in this repository came
-  out of Vina, and the first real run may still find a flag spelled wrong. The
-  stand-in cannot catch that.
+- **`dock` is verified against AutoDock Vina v1.2.7 on one machine, and in CI
+  against a stand-in.** The real run is the 1IEP example from Vina's own
+  repository: it reaches −13.201 kcal/mol where upstream's committed solution
+  for that system reads −13.234, which is the same pose within a stochastic
+  search. The same seed reproduces a byte-identical output file and another
+  seed does not, so the manifest's claim to reproducibility has been tested
+  rather than asserted. Upstream's own solution file parses to the affinities
+  it states, and docking a different real ligand over a real output file is
+  refused as a stale result. What the real engine has *not* exercised is the
+  case where its search finds no pose at all: that path is covered only by the
+  stand-in, which is modelled on the warning in Vina's `src/lib/vina.cpp`.
+  Everything measured here is one Windows workstation and one version.
 - **`dock` is one ligand into a rigid receptor.** No flexible side chains
   (`--flex`), no batch mode over a directory of ligands, and no `ad4` scoring,
   which needs affinity maps `autogrid4` computes first. Nothing scores, clusters

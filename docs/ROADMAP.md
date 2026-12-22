@@ -586,16 +586,34 @@ and watching the test that holds it fail. The seed is passed explicitly on
 every run and recorded, because Vina's own default of 0 means "choose one" and
 a run without a recorded seed cannot be repeated.
 
-**Where this stops being verified.** Everything above is exercised in CI
-against the compiled binary, with a stand-in that answers `--version` and then
-behaves as Vina does when it finds nothing. The command line is built from the
-option table in Vina's own `src/main/main.cpp`, which is also where the
-`--center_x=-12.4` spelling comes from: Vina parses with Boost's
-`program_options`, which reads a bare negative number after a flag as another
-flag, and binding-site centres are routinely negative. But no affinity in this
-repository came out of AutoDock Vina. The first run against the real program
-may still find a flag spelled wrong, and the stand-in cannot catch that; it is
-in the changelog's known limitations rather than left to be discovered.
+The command line is built from the option table in Vina's own
+`src/main/main.cpp`, which is where the `--center_x=-12.4` spelling comes from:
+Vina parses with Boost's `program_options`, which reads a bare negative number
+after a flag as another flag, and binding-site centres are routinely negative.
+
+**What has been verified, and where it stops.** Against AutoDock Vina v1.2.7
+on one Windows workstation, using the 1IEP example from Vina's own repository:
+the run reaches −13.201 kcal/mol where upstream's committed solution for that
+system reads −13.234, the same seed gives a byte-identical output file twice
+and another seed does not, `--box-from` the crystal ligand reproduces the
+centre of the box the tutorial publishes for it, upstream's own solution file
+parses to the affinities it states, a real output file of a different real
+ligand is refused as stale, an unprepared file is refused by name, and a flag
+Vina does not know reaches Vina and comes back as exit 1 carrying its message.
+A pose whose furthest atom reached 0.1 Å past a face appeared on the first
+`--box-from` run, which is the case the `outside` column reports rather than
+refuses.
+
+That real run also found a bug this code inherited from `fold`:
+`--engine-arg --cpu` exited 2 with OpenDNA's own usage, because clap refuses a
+value beginning with a dash unless told otherwise, and every flag worth passing
+to an engine begins with one. `fold` had the same defect from the start,
+documented example included.
+
+What the real engine has not exercised is its own empty result: Vina exiting 0
+having found no pose. A 2 Å box does not provoke it — Vina docks into it and
+reports an affinity — so that path is covered by the stand-in alone, modelled
+on the warning in `src/lib/vina.cpp`. One machine, one version, one receptor.
 
 Not here: `ad4` scoring, which needs affinity maps `autogrid4` computes first
 from a grid parameter file and is a second integration rather than another

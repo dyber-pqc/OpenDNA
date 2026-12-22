@@ -271,8 +271,17 @@ fn folding_refuses_in_the_ways_the_contract_promises() {
     }
 
     // The engine works and the structure is the sequence that was sent.
-    let (code, printed, said) =
-        run_fold(Some(&engine), &["fold", "-i", right.to_str().unwrap(), "-o", &out("c")]);
+    //
+    // With an `--engine-arg` whose value starts with a dash, which is the
+    // shape every engine flag has and which clap refuses unless the argument
+    // allows hyphen values. Without that, the documented example exited 2
+    // with OpenDNA's own usage and never reached the engine.
+    #[rustfmt::skip]
+    let (code, printed, said) = run_fold(
+        Some(&engine),
+        &["fold", "-i", right.to_str().unwrap(), "-o", &out("c"),
+          "--engine-arg", "--num-recycles", "--engine-arg", "4"],
+    );
     check(&mut failures, 0, "a working fold", code, "structure(s)", &printed);
     if code == 0 {
         let written = base.join("c").join("p1.pdb");
@@ -1045,11 +1054,19 @@ fn docking_checks_what_the_engine_wrote() {
         poses_pdbqt(&[(-9.5, &["C", "N", "O"]), (-8.0, &["C", "N", "O"])]),
     )
     .unwrap();
+    // The `--engine-arg` values start with a dash, which clap refuses unless
+    // the argument allows hyphen values -- the defect that reached `fold`'s
+    // documented example and was found by running `dock` against a real Vina.
+    #[rustfmt::skip]
     let (code, said) = run_dock(
         Some(&engine),
-        &["dock", "-r", r, "-l", l, "-o", &out("h"), "--center", "0", "0", "0", "--size", "20", "20", "20"],
+        &["dock", "-r", r, "-l", l, "-o", &out("h"), "--center", "0", "0", "0",
+          "--size", "20", "20", "20", "--engine-arg", "--cpu", "--engine-arg", "2"],
     );
     check(&mut failures, 0, "a working dock", code, "2 pose(s)", &said);
+    if !said.contains("--cpu 2") {
+        failures.push(format!("--engine-arg did not reach the command line:\n{said}"));
+    }
     if code == 0 {
         let written = std::fs::read(good.join("poses.pdbqt")).unwrap();
         let engine_file = std::fs::read(good.join("engine/poses.pdbqt")).unwrap();

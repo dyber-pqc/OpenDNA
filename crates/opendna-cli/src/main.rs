@@ -297,7 +297,11 @@ enum Command {
         /// invented would be a flag that quietly means something else after
         /// the engine's next release. The full command line is recorded in
         /// every manifest the run writes.
-        #[arg(long = "engine-arg", value_name = "ARG")]
+        // `allow_hyphen_values`, or an engine flag is read as one of ours:
+        // without it `--engine-arg --num-recycles` exits 2 with opendna's own
+        // usage, because clap refuses a value that starts with a dash. Every
+        // argument worth passing through starts with one.
+        #[arg(long = "engine-arg", value_name = "ARG", allow_hyphen_values = true)]
         engine_args: Vec<String>,
         /// Fail unless the installed engines match this lockfile.
         #[arg(long)]
@@ -592,7 +596,9 @@ struct DockArgs {
     /// Not translated: a flag whose meaning OpenDNA invented would be a
     /// flag that quietly means something else after the engine's next
     /// release. The full command line is recorded in the manifest.
-    #[arg(long = "engine-arg", value_name = "ARG")]
+    // `allow_hyphen_values` for the reason `fold` gives: clap refuses a value
+    // that starts with a dash, and every argument worth passing to Vina does.
+    #[arg(long = "engine-arg", value_name = "ARG", allow_hyphen_values = true)]
     engine_args: Vec<String>,
     /// Fail unless the installed engines match this lockfile.
     #[arg(long)]
