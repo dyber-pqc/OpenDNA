@@ -475,9 +475,15 @@ covers a checkpoint whose digest no longer matches what its `provenance.json`
 recorded, and 4 a residue with an incomplete backbone. For `dock`, 5 covers
 every way Vina can report success without answering the question — no poses
 written, poses of another molecule, poses out of order or outside the box — and
-4 covers an unprepared input and a box that holds none of the receptor.
+4 covers an unprepared input and a box that holds none of the receptor. For
+`md`, 2 covers a run with no force field named and a timestep the constraints
+do not support; 4 covers a structure with no hydrogens in it; and 5 covers
+everything OpenMM can report while exiting 0 without having answered the
+question — no report written, a structure with different atoms in it, an
+energy that is not a number, a minimisation that raised the energy, the wrong
+number of samples, or a thermostat that never acted.
 
-A folding or docking engine that fails outright is 1, deliberately. The cause could be the
+An engine that fails outright is 1, deliberately. The cause could be the
 installation (a missing CUDA library), the input (a sequence longer than the
 engine's memory allows) or the engine itself, and nothing here can tell those
 apart; filing it under a category a caller would act on would be guessing at
@@ -717,6 +723,143 @@ Flexible side chains (`--flex`), which change what a pose is and what checking
 one means. Batch docking over a directory of ligands, which is Vina's
 `--batch`. Any use of the poses beyond writing them out: nothing scores them
 again, clusters them, or feeds one back into a head.
+
+## Running dynamics
+
+`opendna md` minimises a structure and then integrates it, by driving an
+OpenMM you installed.
+
+```bash
+opendna md -i prepared.pdb -o run/ \
+  --forcefield amber14-all.xml --forcefield amber14/tip3pfb.xml \
+  --steps 25000 --report-every 5000 --temperature 300 --seed 42
+```
+
+```text
+prepared.pdb (2614 atoms) through openmm 8.2.0
+Force field: amber14-all.xml + amber14/tip3pfb.xml
+Dynamics: 25000 steps x 2 fs = 50.000 ps at 300 K, constraints hbonds, seed 42
+Running: /usr/bin/python3 /work/run/engine/md.py /work/run/engine/settings.json
+8.2.0 on CUDA: 2614 atoms, 5215 degrees of freedom, 1313 constraints, PME
+Potential energy: 14203.918 kJ/mol as given, -31884.402 after minimisation
+        step        potential          kinetic     T (K)
+        5000      -25012.441        6402.113     295.3
+       10000      -24881.207        6511.880     300.4
+       15000      -24760.115        6498.332     299.8
+       20000      -24799.550        6553.104     302.3
+       25000      -24812.337        6471.219     298.5
+Mean temperature: 299.3 K against a target of 300.0 K
+Furthest any atom moved: 4.118 A (reported, not checked)
+```
+
+**That output is an illustration, not a run.** Unlike the docking example
+above, no real OpenMM has produced these numbers: the command, its refusals
+and its checks are exercised in CI against the compiled binary with a
+stand-in interpreter, and the script is written against OpenMM's documented
+API rather than from a run of it. The changelog lists this as a known
+limitation rather than leaving it to be discovered.
+
+### The method is a file, not a flag
+
+Every other engine here is a program: OpenDNA builds a command line and the
+program makes its own choices. OpenMM is a library, so there is no command
+line and no choices of its own. Something has to pick the force field, the
+integrator, the timestep, the constraints and the treatment of non-bonded
+interactions, and that something is OpenDNA.
+
+So the method is a Python script this binary carries. It is written to
+`run/engine/md.py` before the run, executed from there, and recorded in the
+manifest by SHA-256 — along with `run/engine/settings.json`, which holds every
+value it was given. A number out of this command can be traced to the exact
+program that produced it, rather than to a version string and a hope. The
+script is about 200 lines and is meant to be read.
+
+What that does *not* buy is the usual defence. OpenDNA cannot say "the engine
+chose that" about anything here, which is why the choices that are scientific
+claims have no defaults.
+
+### There is no default force field
+
+A force field decides what every energy means. Naming one is a claim, so with
+none named this exits 2 rather than picking `amber14-all.xml` for you. A
+protein in vacuum needs that one file; a solvated system also needs its water
+model, such as `amber14/tip3pfb.xml`, and `--forcefield` is repeatable for
+exactly that.
+
+Energies from different force fields are not comparable, and nothing here
+checks that the force field suits the molecule.
+
+### A timestep the constraints do not support is refused
+
+Bond vibrations involving hydrogen have a period near 10 fs. Integrating them
+at 2 fs without holding those bonds rigid produces a trajectory that runs to
+the end and is wrong, which is worse than one that crashes. So `--timestep 2`
+with `--constraints none` exits 2 and says why. The rule is the conventional
+one: 1 fs unconstrained, 2 fs with `hbonds`, and 4 fs not offered at all
+because it needs hydrogen mass repartitioning that this script does not do.
+
+### The structure has to be prepared, and this will not prepare it
+
+Hydrogens, missing atoms, protonation states, solvent and counter-ions are all
+decisions taken before this command. Which tautomer a histidine is at pH 7 is a
+scientific choice, not a default, so a structure with no hydrogen atoms in it
+is refused with the command that adds them:
+
+```text
+prepared.pdb contains no hydrogen atoms, and an all-atom force field cannot
+parameterise a structure without them -- OpenMM will fail partway in with a
+message about a missing residue template. Hydrogens are added, missing atoms
+built and protonation states chosen with `pdbfixer --pdb prepared.pdb ...`
+```
+
+`--allow-no-hydrogens` is there for a united-atom or coarse-grained force
+field, where having none is correct.
+
+### What is checked, and what is not
+
+The structures the engine wrote are read back and compared with the structure
+sent to it: same atom count, in the file and in the report, and every
+coordinate a finite number. Minimisation must have lowered the potential
+energy. The run must have reported as many samples as were asked for, each
+with finite energies. And the mean temperature must be within ten standard
+deviations of the thermostat's target.
+
+That last band is deliberately far too loose to be a measurement. A short run
+started from a minimised structure legitimately heats as potential energy
+becomes kinetic, and a check tight enough to notice that would fail honest
+runs. What it catches is a thermostat that is not acting at all — velocities
+never set, a friction of zero, a system flying apart — which misses by
+hundreds of kelvin, not tens. The expected fluctuation it scales by is
+`T * sqrt(2/N)` for *N* degrees of freedom: 2.6% of the target at 3000, 20% at
+50.
+
+Not checked: the trajectory file, which is passed through as the engine wrote
+it. Nothing reads every frame's coordinates. Nor is the furthest an atom moved
+a check — it is reported, because minimisation moves atoms, dynamics moves
+them further, and in a periodic box a molecule that diffuses across a face
+comes back with coordinates far from where it started while nothing has gone
+wrong.
+
+### Repeating a run
+
+`--seed` fixes the starting velocities and the integrator's noise, and is
+recorded. It does not make a run repeatable on its own, and the manifest says
+so: OpenMM's results depend on the platform, the thread count and the
+hardware, and on a GPU are not bitwise reproducible even on the same machine.
+This is the one place where a seed buys less than it does for `dock`.
+
+`--platform` demands CPU, CUDA or OpenCL; left unset, OpenMM chooses, and the
+manifest records which it chose rather than which was asked for.
+
+### What is not here
+
+Free energy of any kind — no alchemical transformations, no umbrella sampling,
+no MM/PBSA. Replica exchange. Implicit solvent, membranes and barostats: this
+runs NVT, and a system that should be at constant pressure needs a barostat
+that is not wired. Any analysis of the trajectory — no RMSD, no RMSF, no
+radius of gyration, no clustering. Earlier versions of OpenDNA printed those
+numbers, and some of them came from a heuristic fallback when OpenMM was
+absent, which is the specific thing this rewrite exists to delete.
 
 ## Designing a sequence for a backbone
 

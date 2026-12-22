@@ -705,6 +705,166 @@ pub fn write_dock(run: &DockRun<'_>, output: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// One molecular dynamics run, for the manifest.
+pub struct MdRun<'a> {
+    /// The interpreter as discovered.
+    pub engine: &'a opendna_engine::Engine,
+    /// The command as run, program first.
+    pub command: &'a [String],
+    /// When it started, UTC.
+    pub started: chrono::DateTime<chrono::Utc>,
+    /// Wall clock for the run.
+    pub elapsed: std::time::Duration,
+    /// The input structure's path, as given.
+    pub input: &'a str,
+    /// Its bytes, for the digest.
+    pub input_bytes: &'a [u8],
+    /// How many atoms were read from it.
+    pub input_atoms: usize,
+    /// SHA-256 of the Python that ran.
+    pub script_digest: &'a str,
+    /// Everything that was asked for.
+    pub settings: &'a opendna_engine::md::Settings,
+    /// The run as it came back.
+    pub simulated: &'a opendna_engine::md::Simulated,
+    /// The files written beside this manifest.
+    pub written: &'a [std::path::PathBuf],
+}
+
+/// Render the molecular dynamics manifest.
+/// The method block: what ran, and the fact that the program is OpenDNA's.
+fn method_of(run: &MdRun<'_>) -> serde_json::Value {
+    let settings = run.settings;
+    let simulated = run.simulated;
+    json!({
+            "script": "md.py, written into the engine directory beside this manifest",
+            "script_sha256": run.script_digest,
+            "script_is_opendnas": "OpenMM is a library and has no command line, so the program \
+                                   that ran is OpenDNA's rather than the engine's. It is embedded \
+                                   in the binary, written out next to this result, and hashed \
+                                   above. A result from this command can be traced to the exact \
+                                   program that produced it.",
+            "forcefields": settings.forcefields,
+            "constraints": settings.constraints.flag(),
+            "rigid_water": settings.rigid_water,
+            "nonbonded_method": simulated.nonbonded_method,
+            "nonbonded_cutoff_nm": if simulated.periodic { json!(settings.nonbonded_cutoff_nm) } else { json!(null) },
+            "periodic": simulated.periodic,
+            "integrator": "LangevinMiddleIntegrator",
+            "timestep_fs": settings.timestep_fs,
+            "temperature_k": settings.temperature_k,
+            "friction_per_ps": settings.friction_per_ps,
+            "minimise_iterations": settings.minimise_iterations,
+            "seed": settings.seed,
+            "platform_requested": settings.platform,
+            "platform_used": simulated.platform,
+    })
+}
+
+#[must_use]
+pub fn render_md(run: &MdRun<'_>) -> String {
+    let settings = run.settings;
+    let simulated = run.simulated;
+    let frames: Vec<_> = simulated
+        .frames
+        .iter()
+        .map(|f| {
+            json!({
+                "step": f.step,
+                "potential_kj_per_mol": f.potential_kj_per_mol,
+                "kinetic_kj_per_mol": f.kinetic_kj_per_mol,
+                "temperature_k": f.temperature_k,
+            })
+        })
+        .collect();
+
+    let doc = json!({
+        "opendna_version": env!("CARGO_PKG_VERSION"),
+        "manifest_version": 1,
+        "task": "md",
+        "run": {
+            "started_utc": run.started.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            "seconds": (run.elapsed.as_millis() as f64) / 1000.0,
+            "arguments": std::env::args().skip(1).collect::<Vec<_>>(),
+            "engine_command": run.command,
+        },
+        "engine": {
+            "name": run.engine.name,
+            "version": run.engine.version,
+            "path": shown(&run.engine.path),
+            "sha256": run.engine.sha256,
+            "identification": "entry-point",
+            "identification_covers": "the digest identifies the Python interpreter, not OpenMM. \
+                                      OpenMM is a library inside that interpreter's environment, \
+                                      and the version string above is what it reported when asked. \
+                                      Nothing here identifies the compiled kernels it used.",
+        },
+        "method": method_of(run),
+        "input": {
+            "path": run.input.replace('\\', "/"),
+            "sha256": sha256(run.input_bytes),
+            "bytes": run.input_bytes.len(),
+            "atoms": run.input_atoms,
+            "preparation": "prepared by tools OpenDNA did not run. Hydrogens, missing atoms, \
+                            protonation states, solvent and counter-ions are all decisions taken \
+                            before this command and are not recorded here.",
+        },
+        "system": {
+            "atoms": simulated.atoms,
+            "degrees_of_freedom": simulated.degrees_of_freedom,
+            "constraints": simulated.constraints,
+        },
+        "output": {
+            "steps": settings.steps,
+            "simulated_ps": (settings.steps as f64) * settings.timestep_fs / 1000.0,
+            "potential_before_kj_per_mol": simulated.potential_before_kj_per_mol,
+            "potential_after_minimisation_kj_per_mol": simulated.potential_after_minimisation_kj_per_mol,
+            "mean_temperature_k": simulated.mean_temperature_k,
+            "max_displacement_angstrom": simulated.max_displacement_angstrom,
+            "frames": frames,
+            "files": run.written.iter().map(|p| shown(p)).collect::<Vec<_>>(),
+        },
+        "verification": "the structures the engine wrote were read back and confirmed to hold the \
+                         same atoms as the structure sent to it, with every coordinate a finite \
+                         number; minimisation was confirmed to have lowered the potential energy; \
+                         the run was confirmed to have reported as many samples as were asked for, \
+                         each with finite energies; and the mean temperature was confirmed to be \
+                         within ten standard deviations of the thermostat's target, which detects \
+                         a thermostat that is not acting and is far too loose to detect anything \
+                         subtler.",
+        "limitations": [
+            "OpenDNA did not integrate anything. It ran the script named above through the \
+             interpreter named above, and checked that what came back describes the system that \
+             was sent.",
+            "This is a trajectory and a set of energies. It is not a measurement of stability, \
+             binding affinity, or free energy of any kind: those are analyses that sit on top of \
+             dynamics and none of them is in this release.",
+            "The force field was chosen by whoever ran the command, and it decides what every \
+             energy here means. Energies from different force fields are not comparable.",
+            "A short run samples almost nothing. Equilibration alone is conventionally tens to \
+             hundreds of picoseconds, and a run started from a minimised structure spends its \
+             first part heating.",
+            "The trajectory file is passed through unchecked. The checks above read the final \
+             structure and the per-sample report; nothing reads every frame's coordinates.",
+            "Repeating this run will not reproduce it bit for bit. The seed fixes the starting \
+             velocities and the integrator's noise, but OpenMM's results depend on the platform, \
+             the thread count and the hardware, and on GPU platforms are not bitwise reproducible \
+             even on the same machine.",
+        ],
+    });
+    format!("{}\n", serde_json::to_string_pretty(&doc).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}")))
+}
+
+/// Write the dynamics manifest beside `output`.
+///
+/// # Errors
+/// If the file cannot be written, for the same reason as [`fn@write`].
+pub fn write_md(run: &MdRun<'_>, output: &Path) -> Result<PathBuf> {
+    let path = path_for(output);
+    std::fs::write(&path, render_md(run)).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {

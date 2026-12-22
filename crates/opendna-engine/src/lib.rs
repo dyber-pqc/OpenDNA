@@ -47,6 +47,9 @@ mod lock;
 // folding already uses at the root. `opendna_engine::dock::run` says which
 // engine is being driven; a `dock_run` would only say it less clearly.
 pub mod dock;
+// Molecular dynamics, for the same reason, and because OpenMM is a library
+// rather than a program: the module carries the Python that drives it.
+pub mod md;
 pub mod pdbqt;
 
 pub use fold::{command, command_line, run, sanitise, FoldError, Folder, Prediction};
@@ -334,7 +337,7 @@ pub(crate) fn status_of(status: std::process::ExitStatus) -> String {
 }
 
 /// SHA-256, hex.
-fn digest(bytes: &[u8]) -> String {
+pub(crate) fn digest(bytes: &[u8]) -> String {
     use sha2::{Digest as _, Sha256};
     let mut hasher = Sha256::new();
     hasher.update(bytes);

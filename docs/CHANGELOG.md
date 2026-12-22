@@ -127,6 +127,27 @@ triaging a few hundred candidates.
   pose, and a stale output file from an earlier run has the right name and the
   wrong molecule. Both are exit 5. A box holding none of the receptor's atoms
   is refused before the engine runs, with both extents printed.
+- `md` minimises a structure and runs molecular dynamics by driving an
+  installed OpenMM. OpenMM is a library rather than a program, which makes this
+  unlike the other engine commands: there is no command line to build and no
+  choices the engine makes on its own, so the method — force field, integrator,
+  timestep, constraints, non-bonded treatment — is a Python script the binary
+  carries, writes into the output directory before the run, executes from
+  there, and records in the manifest by SHA-256. A result can be traced to the
+  exact program that produced it. The cost of that is that OpenDNA cannot
+  attribute any choice to the engine, so the choices that are scientific claims
+  have no defaults: with no `--forcefield` named this exits 2, and so does a
+  timestep longer than the constraints support, because that run finishes and
+  is wrong. A structure with no hydrogens is refused with the `pdbfixer`
+  command that adds them. What came back is read against what went in — same
+  atoms in the report and in the file, finite coordinates, a minimisation that
+  lowered the energy, as many samples as were asked for, and a mean temperature
+  within ten standard deviations of the target, which detects a thermostat that
+  is not acting and nothing subtler. **What comes out is a trajectory and some
+  energies**: no stability, no affinity, no free energy, and no RMSD, RMSF or
+  radius of gyration. `v0.5.x` printed those, sometimes from a heuristic
+  fallback when OpenMM was absent, and that fallback is the specific thing this
+  rewrite exists to delete.
 - `design` writes sequences for a backbone, running a port of `ProteinMPNN`
   (MIT) in process. The weights are not redistributed:
   `scripts/convert_proteinmpnn.py` converts the published `.pt` once, checking
@@ -218,6 +239,15 @@ triaging a few hundred candidates.
 
 ### Known limitations
 
+- **`md` has never been run against a real OpenMM here.** Its refusals, its
+  checks and the writing-out of the method are exercised in CI against the
+  compiled binary with a stand-in interpreter, and each of the ten checks was
+  confirmed to fail a test when broken on purpose. What has not happened is a
+  run: no energy, temperature or trajectory in this repository came out of
+  OpenMM, and the script is written against OpenMM's documented API rather than
+  from having run it. The first real run may find a name spelled wrong, and the
+  stand-in cannot catch that. This is where `dock` stood one tranche ago, and
+  the Vina run found exactly such a defect.
 - **No signed installers.** Operating systems will warn. The release pipeline
   is wired for Windows Authenticode, Apple notarization and a GPG signature
   over the checksums, and uses whichever credentials are present, but none has

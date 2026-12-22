@@ -1093,3 +1093,175 @@ fn docking_checks_what_the_engine_wrote() {
 
     assert!(failures.is_empty(), "the dock contract does not hold:\n\n{}", failures.join("\n\n"));
 }
+
+/// A PDB with hydrogens, the shape a prepared structure has.
+fn prepared_pdb() -> String {
+    let mut text = String::new();
+    for (serial, name, element, x) in
+        [(1u32, "N", "N", 0.000_f64), (2, "H", "H", 0.900), (3, "CA", "C", 1.458), (4, "HA", "H", 1.800)]
+    {
+        let _ = writeln!(
+            text,
+            "ATOM  {serial:>5}  {name:<3} ALA A   1    {x:>8.3}{:>8.3}{:>8.3}  1.00  0.00          {element:>2}",
+            0.0, 0.0
+        );
+    }
+    text.push_str("END\n");
+    text
+}
+
+/// The same structure as it comes out of the PDB: no hydrogens anywhere.
+fn unprepared_pdb() -> String {
+    prepared_pdb().lines().filter(|l| !l.ends_with(" H")).collect::<Vec<_>>().join("\n") + "\n"
+}
+
+/// An interpreter that answers the version probe and then does nothing.
+///
+/// Doing nothing is the case worth having: `OpenMM` is driven by a script this
+/// binary writes, so an interpreter that exits 0 without running it leaves no
+/// report, and a command that took that for success would report a dynamics
+/// run that never happened.
+fn silent_interpreter(dir: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let path = dir.join("stand-in-python.cmd");
+        std::fs::write(
+            &path,
+            "@echo off\r\n\
+             echo %* | findstr /C:\"import openmm\" >nul && (echo openmm 8.2.0-stand-in & exit /b 0)\r\n\
+             exit /b 0\r\n",
+        )
+        .unwrap();
+        path
+    }
+
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let path = dir.join("stand-in-python.sh");
+        std::fs::write(
+            &path,
+            "#!/bin/sh\n\
+             case \"$*\" in *'import openmm'*) echo 'openmm 8.2.0-stand-in'; exit 0;; esac\n\
+             exit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+}
+
+fn run_md(engine: Option<&Path>, args: &[&str]) -> (i32, String) {
+    let nowhere = std::env::temp_dir().join("opendna-no-such-interpreter");
+    let python = engine.map_or(nowhere, Path::to_path_buf);
+    let output = Command::new(env!("CARGO_BIN_EXE_opendna"))
+        .args(args)
+        .env("OPENDNA_OPENMM_PYTHON", &python)
+        .output()
+        .unwrap();
+    let said =
+        format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    (output.status.code().unwrap_or(-1), said)
+}
+
+/// `md`'s share of the contract.
+///
+/// The refusals here are the ones that have to happen before anything runs,
+/// because each of them is a run that would otherwise finish and mean nothing:
+/// no force field, a timestep the constraints do not support, a structure with
+/// no hydrogens in it. The last case is the one that needs an engine -- an
+/// interpreter that exits 0 having run nothing -- and is exit 5 rather than 0
+/// for the same reason Vina writing no poses is.
+#[test]
+fn dynamics_refuses_in_the_ways_the_contract_promises() {
+    let base = scratch("md");
+    let good = base.join("prepared.pdb");
+    std::fs::write(&good, prepared_pdb()).unwrap();
+    let bare = base.join("no-hydrogens.pdb");
+    std::fs::write(&bare, unprepared_pdb()).unwrap();
+    let out = |tag: &str| base.join(tag).display().to_string();
+    let input = good.to_str().unwrap().to_string();
+    let mut failures = Vec::new();
+
+    // No force field, and there is no default: a usage error, like a missing
+    // search box in `dock`.
+    let (code, said) = run_md(None, &["md", "-i", &input, "-o", &out("a")]);
+    check(&mut failures, 2, "dynamics with no force field", code, "no default", &said);
+
+    // A timestep the constraints do not support. This one matters most: the
+    // run would finish.
+    let (code, said) = run_md(
+        None,
+        &[
+            "md",
+            "-i",
+            &input,
+            "-o",
+            &out("b"),
+            "-f",
+            "amber14-all.xml",
+            "--timestep",
+            "2.0",
+            "--constraints",
+            "none",
+        ],
+    );
+    check(&mut failures, 2, "a 2 fs step with nothing constrained", code, "--constraints none", &said);
+
+    // A structure with no hydrogens, which an all-atom force field cannot
+    // parameterise. Refused with the tool that fixes it.
+    let (code, said) =
+        run_md(None, &["md", "-i", bare.to_str().unwrap(), "-o", &out("c"), "-f", "amber14-all.xml"]);
+    check(&mut failures, 4, "a structure with no hydrogens", code, "pdbfixer", &said);
+
+    // The same structure, asserted to be deliberate, gets as far as looking
+    // for an interpreter.
+    let (code, said) = run_md(
+        None,
+        &[
+            "md",
+            "-i",
+            bare.to_str().unwrap(),
+            "-o",
+            &out("d"),
+            "-f",
+            "amber14-all.xml",
+            "--allow-no-hydrogens",
+        ],
+    );
+    check(&mut failures, 3, "--allow-no-hydrogens reaching the engine check", code, "import openmm", &said);
+
+    // A structure that is not there at all.
+    let (code, said) =
+        run_md(None, &["md", "-i", &out("missing.pdb"), "-o", &out("e"), "-f", "amber14-all.xml"]);
+    check(&mut failures, 4, "a structure that is not there", code, "reading", &said);
+
+    // No interpreter.
+    let (code, said) = run_md(None, &["md", "-i", &input, "-o", &out("f"), "-f", "amber14-all.xml"]);
+    check(&mut failures, 3, "no openmm", code, "import openmm", &said);
+
+    // An interpreter that exits 0 having run nothing.
+    let engine = silent_interpreter(&base);
+    let (code, said) = run_md(Some(&engine), &["md", "-i", &input, "-o", &out("g"), "-f", "amber14-all.xml"]);
+    check(&mut failures, 5, "an interpreter that ran nothing", code, "wrote no report", &said);
+    if code == 5 {
+        let script = base.join("g").join("engine").join("md.py");
+        if script.is_file() {
+            let written = std::fs::read_to_string(&script).unwrap();
+            if written != opendna_engine::md::SCRIPT {
+                failures.push("the script written out is not the script that is embedded".into());
+            }
+        } else {
+            failures.push(format!("the method was not written to {}", script.display()));
+        }
+        let settings = base.join("g").join("engine").join("settings.json");
+        let text = std::fs::read_to_string(&settings).unwrap_or_default();
+        for expected in ["amber14-all.xml", "\"constraints\": \"hbonds\"", "\"seed\": 0"] {
+            if !text.contains(expected) {
+                failures.push(format!("the settings file does not record {expected}:\n{text}"));
+            }
+        }
+    }
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

@@ -28,6 +28,7 @@ mod fold;
 mod humanness;
 mod inventory;
 mod manifest;
+mod md;
 mod merge;
 mod provenance;
 mod selftest;
@@ -328,6 +329,33 @@ enum Command {
     /// The global --models, --offline, --device and --batch-tokens options
     /// have no effect here. No head is loaded and nothing is embedded.
     Dock(DockArgs),
+    /// Minimise and run molecular dynamics by driving an installed OpenMM.
+    ///
+    /// OpenMM is a library rather than a program, so unlike every other
+    /// engine here it has no command line and makes no choices of its own.
+    /// The program that runs is OpenDNA's: a Python script embedded in this
+    /// binary, written out beside every result and recorded in the manifest
+    /// by digest, so a number from this command can be traced to the exact
+    /// method that produced it. With no interpreter that can `import openmm`
+    /// this exits 3.
+    ///
+    /// There is no default force field. A force field decides what every
+    /// energy means, which is a scientific choice and not a default; with
+    /// none named this exits 2. So does a timestep longer than the chosen
+    /// constraints support, because that run finishes and is wrong.
+    ///
+    /// The structure must already be prepared. Hydrogens, missing atoms,
+    /// protonation states, solvent and counter-ions are decisions taken
+    /// before this command, by PDBFixer or an equivalent; a structure with no
+    /// hydrogens in it is refused with the command that adds them.
+    ///
+    /// What comes out is a trajectory and some energies. It is not a
+    /// measurement of stability, affinity or free energy: those are analyses
+    /// that sit on top of dynamics and none of them is here.
+    ///
+    /// The global --models, --offline, --device and --batch-tokens options
+    /// have no effect here. No head is loaded and nothing is embedded.
+    Md(MdArgs),
     /// Score how often each 9-residue peptide of an antibody occurs in human
     /// repertoires.
     ///
@@ -626,6 +654,123 @@ impl From<DockArgs> for dock::Request {
     }
 }
 
+/// Options for `md`, in their own struct for the reason `PredictArgs` is:
+/// seventeen of them inline makes `run` too long to read.
+#[derive(clap::Args)]
+struct MdArgs {
+    /// A prepared PDB: hydrogens present, solvated if it is to be solvated.
+    #[arg(short, long)]
+    input: PathBuf,
+    /// Directory to write the run into. Created if it is not there.
+    #[arg(short, long)]
+    out_dir: PathBuf,
+    /// A force field XML name, repeatable, in the order OpenMM loads them.
+    ///
+    /// No default, because this decides what every energy means.
+    /// `amber14-all.xml` parameterises a protein; a solvated system also
+    /// needs its water model, such as `amber14/tip3pfb.xml`.
+    #[arg(short, long = "forcefield", value_name = "XML")]
+    forcefields: Vec<String>,
+    /// Dynamics steps after minimisation. Zero minimises and stops.
+    #[arg(long, default_value_t = 0)]
+    steps: u64,
+    /// How often to sample energies and write a frame, in steps.
+    #[arg(long, default_value_t = 1000)]
+    report_every: u64,
+    /// Thermostat target, kelvin.
+    #[arg(long, default_value_t = 300.0)]
+    temperature: f64,
+    /// Integration timestep, femtoseconds.
+    ///
+    /// Refused if the constraints do not support it: 2 fs needs bonds to
+    /// hydrogen held rigid, and 2 fs without them produces a trajectory that
+    /// runs to the end and is wrong.
+    #[arg(long, default_value_t = 2.0)]
+    timestep: f64,
+    /// Langevin friction coefficient, per picosecond.
+    #[arg(long, default_value_t = 1.0)]
+    friction: f64,
+    /// Which bonds are held rigid.
+    #[arg(long, value_enum, default_value_t = MdConstraints::Hbonds)]
+    constraints: MdConstraints,
+    /// Let water molecules flex instead of holding them rigid.
+    #[arg(long)]
+    flexible_water: bool,
+    /// Non-bonded cutoff in nm. Used only for a periodic system.
+    #[arg(long, default_value_t = 1.0)]
+    cutoff: f64,
+    /// Minimiser iteration cap. Zero runs until it converges.
+    #[arg(long, default_value_t = 0)]
+    minimise_iterations: u64,
+    /// Demand a particular OpenMM platform, such as CPU, CUDA or OpenCL.
+    ///
+    /// Left unset, OpenMM chooses and the manifest records which it chose.
+    #[arg(long)]
+    platform: Option<String>,
+    /// Seed for the integrator and the starting velocities.
+    ///
+    /// Recorded, but it does not make a run repeatable on its own: OpenMM's
+    /// results depend on the platform and the hardware, and on a GPU are not
+    /// bitwise reproducible even on the same machine.
+    #[arg(long, default_value_t = 0, allow_negative_numbers = true)]
+    seed: i32,
+    /// Run a structure that contains no hydrogen atoms at all.
+    ///
+    /// For a united-atom or coarse-grained force field, where that is
+    /// correct. For an all-atom one it is not, which is why it is refused
+    /// by default.
+    #[arg(long)]
+    allow_no_hydrogens: bool,
+    /// Fail unless the installed engines match this lockfile.
+    #[arg(long)]
+    check: Option<PathBuf>,
+}
+
+impl From<MdArgs> for md::Request {
+    fn from(args: MdArgs) -> Self {
+        Self {
+            input: args.input,
+            out_dir: args.out_dir,
+            forcefields: args.forcefields,
+            steps: args.steps,
+            report_every: args.report_every,
+            temperature: args.temperature,
+            timestep: args.timestep,
+            friction: args.friction,
+            constraints: args.constraints.into(),
+            flexible_water: args.flexible_water,
+            cutoff: args.cutoff,
+            minimise_iterations: args.minimise_iterations,
+            platform: args.platform,
+            seed: args.seed,
+            allow_no_hydrogens: args.allow_no_hydrogens,
+            check: args.check,
+            manifest: false,
+        }
+    }
+}
+
+/// Which bonds a dynamics run holds rigid.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+enum MdConstraints {
+    /// Nothing constrained; needs a timestep of 1 fs or less.
+    None,
+    /// Bonds involving hydrogen, which is what makes 2 fs defensible.
+    Hbonds,
+    /// Every bond.
+    Allbonds,
+}
+
+impl From<MdConstraints> for opendna_engine::md::Constraints {
+    fn from(value: MdConstraints) -> Self {
+        match value {
+            MdConstraints::None => Self::None,
+            MdConstraints::Hbonds => Self::HBonds,
+            MdConstraints::Allbonds => Self::AllBonds,
+        }
+    }
+}
+
 /// Which folding engine to drive.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 enum FoldEngine {
@@ -907,6 +1052,7 @@ fn run() -> Result<(), Failure> {
             manifest: global.manifest,
         }),
         Command::Dock(args) => dock::run(&dock::Request { manifest: global.manifest, ..args.into() }),
+        Command::Md(args) => md::run(&md::Request { manifest: global.manifest, ..args.into() }),
         Command::Humanness { input, table, stringency, all_windows, worst, format, output } => {
             humanness::run(&humanness::Request {
                 input,

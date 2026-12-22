@@ -620,10 +620,61 @@ from a grid parameter file and is a second integration rather than another
 value for a flag; flexible side chains, which change what a pose is and what
 checking one means; and `--batch`, which docks a directory of ligands.
 
-**7. Molecular dynamics, integrated.** OpenMM through the adapter, which means
-a Python dependency returning to the project — as a declared, optional engine
-rather than as the backend the rewrite deleted. Free-energy calculation sits on
-top of this and comes after it, not beside it.
+**7. Molecular dynamics, integrated. Done.** `opendna md` minimises a
+structure and integrates it through an installed OpenMM. The Python dependency
+is back, as a declared optional engine rather than as the backend the rewrite
+deleted: the adapter looks for an interpreter that can `import openmm` and
+pins it, and with none present the command exits 3.
+
+This tranche is unlike the other three engine integrations, and the difference
+decided its shape. OpenMM is a library, not a program. There is no command
+line to build, and no choices the engine makes on its own — something has to
+pick the force field, the integrator, the timestep, the constraints and the
+non-bonded treatment. That something is OpenDNA, which means the method is
+OpenDNA's code and not the engine's.
+
+So the method is a file. A Python script embedded in the binary, written into
+the output directory before the run, executed from there, and recorded in the
+manifest by SHA-256, alongside the settings file holding every value it was
+given. Two hundred lines, meant to be read. A number from this command can be
+traced to the exact program that produced it rather than to a version string.
+
+What that costs is the defence the other commands have. OpenDNA cannot say
+"the engine chose that" about anything here, so the choices that are
+scientific claims carry no defaults: no force field named is exit 2, and a
+timestep longer than the constraints support is exit 2 as well, because bond
+vibrations involving hydrogen have a period near 10 fs and a 2 fs step without
+them held rigid produces a trajectory that runs to the end and is wrong. A
+structure with no hydrogens is refused with the `pdbfixer` command that adds
+them; hydrogens, missing atoms, protonation states, solvent and counter-ions
+are all decisions taken before this command and none of them is guessed here.
+
+Ten checks run on what comes back, and each was confirmed to fail a test when
+broken on purpose — including two that initially masked each other, where the
+atom count in the report and the atom count in the written file each caught
+what the other was meant to, so neither was being tested. The fix was a test
+per check and an error that names which claim it came from. The temperature
+check deserves its own note: the band is ten standard deviations of the
+expected fluctuation, `T * sqrt(2/N)`, which is far too loose to be a
+measurement and is meant to be. A short run from a minimised structure
+legitimately heats, and a check tight enough to notice that would fail honest
+runs; what this catches is a thermostat that never acted, which misses by
+hundreds of kelvin.
+
+**Where this stops being verified.** No OpenMM has run here. The command, its
+refusals and its checks are exercised in CI against the compiled binary with a
+stand-in interpreter, and the script is written against OpenMM's documented
+API — but writing against documentation is what `dock` did before the real
+Vina run, and that run found a flag passthrough that had been broken since
+`fold` was written. Expect the same here. It is in the changelog's known
+limitations rather than left to be discovered.
+
+Not here: free energy of any kind, which sits on top of this and comes after
+it; replica exchange; barostats, so this runs NVT and a system that should be
+at constant pressure has no way to be; implicit solvent and membranes; and any
+analysis of the trajectory at all — no RMSD, RMSF or radius of gyration.
+`v0.5.x` printed those numbers, sometimes from a heuristic that ran when
+OpenMM was absent, which is the specific thing this rewrite exists to delete.
 
 **8. An HTTP API, if it is still wanted.** Technically days of work and the
 only item here that cuts against the project's own premise: "no server, no

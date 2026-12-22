@@ -50,7 +50,7 @@ dynamics, sequence design, antibody modelling, and an HTTP API. The rewrite
 shipped with none of them, and OpenDNA still computes no structure, no pose and
 no trajectory itself.
 
-Four have since come back, each in the only form that is honest.
+Five have since come back, each in the only form that is honest.
 
 `opendna fold` drives an ESMFold or ColabFold that you installed, checks that
 the chain it returns is the sequence it was sent, and records which engine
@@ -74,8 +74,18 @@ antibody head that was planned instead was dropped on measurement — a lookup
 table on the V gene call separates human from mouse at 98.5% against a 68.9%
 baseline, so a head's accuracy would have restated the germline catalogue.
 
-Molecular dynamics is declared to the same engine adapter and not yet driven;
-the HTTP API is not built, and antibody work beyond humanness — light chains,
+`opendna md` minimises a structure and runs molecular dynamics through an
+OpenMM that you installed. OpenMM is a library rather than a program, so the
+method is a Python script OpenDNA carries, writes out beside every result and
+records by digest: the force field, the integrator, the timestep and the
+constraints are all visible in a file anyone can read. There is no default
+force field, a timestep longer than the constraints support is refused rather
+than run, and a structure with no hydrogens is refused with the command that
+adds them. What comes out is a trajectory and some energies — not a
+measurement of stability or affinity, which are analyses that sit on top of
+dynamics and are not here.
+
+The HTTP API is not built, and antibody work beyond humanness — light chains,
 paired chains, developability — is not either.
 [The roadmap](ROADMAP.md) says what is next and in what order.
 

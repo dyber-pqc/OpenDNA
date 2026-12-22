@@ -32,11 +32,11 @@ Concretely, it is useful today if you are:
   every dataset file is checksummed; the published models and this repository
   provably describe the same build.
 
-It is **not** yet useful if you need molecular dynamics, free-energy
-calculation, a trained antibody model, a signed installer, or a support
-contract. Those are either absent or unfinished, and the section below says
-which. Structures it will predict and ligands it will dock, but only by driving
-an ESMFold, ColabFold or AutoDock Vina you installed yourself. For antibodies it will tell you how often each 9-residue
+It is **not** yet useful if you need free-energy calculation, a trained
+antibody model, a signed installer, or a support contract. Those are either
+absent or unfinished, and the section below says which. Structures it will
+predict, ligands it will dock and dynamics it will run, but only by driving an
+ESMFold, ColabFold, AutoDock Vina or OpenMM you installed yourself. For antibodies it will tell you how often each 9-residue
 window of a heavy chain occurs in human repertoires, which is a count over a
 published table rather than a model — see below.
 
@@ -116,6 +116,23 @@ pocket is being asked about. Every pose that comes back is compared with the
 ligand that was sent, atom for atom — which is what catches a run that reported
 success and wrote nothing, or wrote a file from somewhere else.
 
+To minimise a structure and run dynamics on it, with an OpenMM you installed:
+
+```bash
+opendna md -i prepared.pdb -o run/ \
+  --forcefield amber14-all.xml --steps 5000 --report-every 1000
+```
+
+The structure must already be prepared — hydrogens present, and solvated if it
+is to be solvated — which PDBFixer does and OpenDNA does not. There is no
+default force field, because a force field decides what every energy means, and
+a timestep longer than the constraints support is refused rather than run.
+OpenMM is a library rather than a program, so the method is a Python script
+OpenDNA carries: it is written into `run/engine/md.py` and hashed into the
+manifest, so the exact program that produced a number can be read. What comes
+out is a trajectory and some energies, and nothing more — no stability, no
+affinity, no free energy.
+
 The desktop application is the same models with a structure viewer; see
 [Build](#build).
 
@@ -182,16 +199,16 @@ embedding model was tried and rejected: ESM-2 650M made the disorder head
 Earlier versions of this README advertised all of these. None of them is
 implemented here:
 
-- molecular dynamics or free-energy calculation
+- free-energy calculation of any kind
 - backbone design — generating a fold, rather than a sequence for one
 - any trained antibody model, light-chain or paired-chain scoring, or
   developability beyond humanness
 - any HTTP API or hosted service
 
 Sequence design has since arrived, and the rest changed shape rather than
-arriving. OpenDNA still folds nothing and docks nothing itself; what it has for
-those is an adapter that finds, identifies and pins external programs, and two
-commands that use it:
+arriving. OpenDNA still computes no structure, no pose and no
+trajectory itself; what it has for those is an adapter that finds, identifies
+and pins external programs, and three commands that use it:
 
 - **`opendna fold`** predicts structures by driving an ESMFold or ColabFold
   that you installed. With neither installed it exits 3 naming what it looked
@@ -206,9 +223,17 @@ commands that use it:
   sent, atom for atom, which is what catches the run that reports success and
   leaves nothing, or leaves a file from somewhere else. See
   [the CLI reference](crates/opendna-cli/README.md#docking-a-ligand).
+- **`opendna md`** minimises a structure and runs molecular dynamics by
+  driving an OpenMM that you installed. OpenMM is a library rather than a
+  program, so the method — force field, integrator, timestep, constraints — is
+  a Python script this binary carries, writes out beside the result and records
+  by digest. It prepares nothing, has no default force field, and refuses a
+  timestep the constraints do not support. What it produces is a trajectory and
+  some energies, not a measurement of stability or affinity. See
+  [the CLI reference](crates/opendna-cli/README.md#running-dynamics).
 - **`opendna engines`** says which external programs are present, which
-  version each reports, and pins them in an `engines.lock`. Molecular dynamics
-  is declared there and not yet driven.
+  version each reports, and pins them in an `engines.lock`. All four declared
+  engines are now driven by a command.
 - **`opendna design`** designs sequences for a backbone, running a port of
   `ProteinMPNN` in process rather than driving anything. What it does *not* do
   is say whether a design folds — see [Quick start](#quick-start).
