@@ -42,11 +42,18 @@ published table rather than a model — see below.
 
 ## Quick start
 
-Take `opendna` for your platform from the
-[releases page](https://github.com/dyber-pqc/OpenDNA/releases), check it
-against the `SHA256SUMS` published beside it, and put it on your path. There
-is nothing to install and no runtime to bring along. To build it instead, see
-[Build](#build).
+Take `opendna` for your platform from
+[v0.6.0-rc1](https://github.com/dyber-pqc/OpenDNA/releases/tag/v0.6.0-rc1),
+check it against the `SHA256SUMS` published beside it, and put it on your
+path. There is nothing to install and no runtime to bring along. To build it
+instead, see [Build](#build).
+
+That tag is the newest build and the only one this repository describes. It is
+marked a pre-release because the desktop installers are unsigned and none of
+them has been opened on a machine; the command-line binary is the part that
+has been exercised. The v0.4.x releases still on the
+[releases page](https://github.com/dyber-pqc/OpenDNA/releases) are the earlier
+Python and React program, which no longer exists — do not install them.
 
 Predictions need the trained heads, which are not bundled:
 

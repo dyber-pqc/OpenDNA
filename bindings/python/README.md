@@ -59,9 +59,11 @@ be the first thing a deadline reached for.
 ## Installing
 
 It needs the `opendna` binary, which is where the predictions actually happen.
-Take a build from the [releases
-page](https://github.com/dyber-pqc/OpenDNA/releases) and put it on your path,
-or point `OPENDNA_BIN` at it.
+Take a build from
+[v0.6.0-rc1](https://github.com/dyber-pqc/OpenDNA/releases/tag/v0.6.0-rc1) and
+put it on your path, or point `OPENDNA_BIN` at it. Not from the v0.4.x
+releases below it, which are the earlier Python program and have no `opendna`
+binary in them.
 
 ```bash
 pip install -e bindings/python          # from a checkout

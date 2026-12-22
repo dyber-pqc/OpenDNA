@@ -34,6 +34,16 @@ and the 600 MB embedding model would have to be inside it. See
 fourth column uses the head's calibrated threshold of 0.34 while their
 three-column path would derive a call at 0.5, so the two disagree on purpose.
 
+### Fixed — the download links pointed at a version that no longer exists
+
+The quick start and the Python bindings sent people to the releases page
+without naming a tag, and GitHub was advertising `v0.4.10` — the Python and
+React program this was rewritten away from — as the latest release. Both now
+link `v0.6.0-rc1` directly and say what the v0.4.x releases are. Those
+releases are marked pre-release on GitHub so nothing there is offered as a
+current download; they are kept because the project's own history refers to
+them.
+
 ### Fixed — a refused Hugging Face token is no longer worse than none
 
 Running a released artefact on Linux with an expired Hugging Face OAuth token
