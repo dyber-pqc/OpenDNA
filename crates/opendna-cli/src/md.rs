@@ -327,6 +327,8 @@ fn fault_for(error: &MdError) -> Fault {
         | MdError::NotFinite { .. }
         | MdError::EnergyRose { .. }
         | MdError::Frames { .. }
+        | MdError::TrajectoryFrames { .. }
+        | MdError::TrajectoryAtoms { .. }
         | MdError::Temperature { .. } => Fault::Checks,
     }
 }

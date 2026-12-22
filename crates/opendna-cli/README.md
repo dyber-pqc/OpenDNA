@@ -483,7 +483,8 @@ structure the force field cannot parameterise; and 5 covers
 everything OpenMM can report while exiting 0 without having answered the
 question — no report written, a structure with different atoms in it, an
 energy that is not a number, a minimisation that raised the energy, the wrong
-number of samples, or a thermostat that never acted.
+number of samples, a trajectory whose frames do not match the samples or the
+atoms that were sent, or a thermostat that never acted.
 
 An engine that fails outright is 1, deliberately. The cause could be the
 installation (a missing CUDA library), the input (a sequence longer than the
@@ -842,12 +843,22 @@ hundreds of kelvin, not tens. The expected fluctuation it scales by is
 `T * sqrt(2/N)` for *N* degrees of freedom: 2.6% of the target at 3000, 20% at
 50.
 
-Not checked: the trajectory file, which is passed through as the engine wrote
-it. Nothing reads every frame's coordinates. Nor is the furthest an atom moved
-a check — it is reported, because minimisation moves atoms, dynamics moves
-them further, and in a periodic box a molecule that diffuses across a face
-comes back with coordinates far from where it started while nothing has gone
-wrong.
+Every frame of the trajectory is read, not just the final structure: the
+number of models must match the number of samples the run reported, each model
+must hold the atoms that were sent, and every coordinate in every model must
+parse as a finite number. A frame short of an atom, a frame of some other
+molecule, or a `nan` halfway through a run would all have passed before this,
+because only the last structure was being read.
+
+What a frame check cannot do is chemistry. A frame whose atoms are the right
+number of finite numbers in the wrong places is not something reading the file
+can tell, and nothing here computes an energy of its own to compare against the
+one the engine reported.
+
+Not checked: the furthest an atom moved. That is reported rather than refused,
+because minimisation moves atoms, dynamics moves them further, and in a
+periodic box a molecule that diffuses across a face comes back with coordinates
+far from where it started while nothing has gone wrong.
 
 ### Where minimisation is measured from
 

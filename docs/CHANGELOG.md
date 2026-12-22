@@ -8,7 +8,7 @@ pre-1.0: the command-line interface, the file formats and the head metadata
 schema may still change between minor versions, and when they do it will be
 said here.
 
-## v0.6.0-rc1 — unreleased
+## v0.6.0-rc1 — 2026-11-16
 
 **A rewrite, not an upgrade.** Everything between `v0.5.0-rc1` and here
 replaced the Python backend and the React front end with Rust. Most of what
@@ -141,7 +141,8 @@ triaging a few hundred candidates.
   is wrong. A structure with no hydrogens is refused with the `pdbfixer`
   command that adds them. What came back is read against what went in — same
   atoms in the report and in the file, finite coordinates, a minimisation that
-  did not raise the energy, as many samples as were asked for, and a mean temperature
+  did not raise the energy, as many samples as were asked for, a trajectory
+  whose every frame holds the atoms that were sent as finite numbers, and a mean temperature
   within ten standard deviations of the target, which detects a thermostat that
   is not acting and nothing subtler. **What comes out is a trajectory and some
   energies**: no stability, no affinity, no free energy, and no RMSD, RMSF or

@@ -831,7 +831,9 @@ pub fn render_md(run: &MdRun<'_>) -> String {
                          energy, measured from the constrained structure the minimiser starts at \
                          rather than from the file as given; \
                          the run was confirmed to have reported as many samples as were asked for, \
-                         each with finite energies; and the mean temperature was confirmed to be \
+                         each with finite energies; the trajectory was read frame by frame and \
+                         confirmed to hold one model per sample, each with the atoms that were \
+                         sent and every coordinate a finite number; and the mean temperature was confirmed to be \
                          within ten standard deviations of the thermostat's target, which detects \
                          a thermostat that is not acting and is far too loose to detect anything \
                          subtler.",
@@ -847,8 +849,11 @@ pub fn render_md(run: &MdRun<'_>) -> String {
             "A short run samples almost nothing. Equilibration alone is conventionally tens to \
              hundreds of picoseconds, and a run started from a minimised structure spends its \
              first part heating.",
-            "The trajectory file is passed through unchecked. The checks above read the final \
-             structure and the per-sample report; nothing reads every frame's coordinates.",
+            "Every frame of the trajectory was read -- model count against the samples \
+             reported, atom count per model, and every coordinate parsed as a finite number -- \
+             but that is a check on the file, not on the physics. A frame holding the right \
+             number of finite numbers in the wrong places would pass, and nothing here \
+             recomputes an energy to compare against the one the engine reported.",
             "Repeating this run is not promised to reproduce it bit for bit. The seed fixes the \
              starting velocities and the integrator's noise, and on OpenMM's Reference platform a \
              repeat of the same seed did reproduce the final structure byte for byte when this \

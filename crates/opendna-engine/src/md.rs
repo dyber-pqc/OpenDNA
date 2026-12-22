@@ -344,6 +344,35 @@ pub enum MdError {
         /// After.
         after: f64,
     },
+    /// The trajectory file does not hold the frames the run reported.
+    #[error(
+        "the trajectory at {path} holds {got} model(s) and the run reported {wanted} sample(s). \
+         The trajectory and the report describe the same run, so they cannot disagree", 
+        path = .path.display()
+    )]
+    TrajectoryFrames {
+        /// Where it is.
+        path: PathBuf,
+        /// Models the report implies.
+        wanted: usize,
+        /// Models the file holds.
+        got: usize,
+    },
+    /// A frame of the trajectory does not hold the atoms that were sent.
+    #[error(
+        "model {model} of the trajectory at {path} holds {got} atom(s) and the structure sent to \
+         the engine holds {wanted}", path = .path.display()
+    )]
+    TrajectoryAtoms {
+        /// Where it is.
+        path: PathBuf,
+        /// Which model, counted from 1 in file order.
+        model: usize,
+        /// Atoms that were sent.
+        wanted: usize,
+        /// Atoms the model holds.
+        got: usize,
+    },
     /// The run reported a different number of samples than it was asked for.
     #[error(
         "the run was asked for {wanted} sample(s) and reported {got}: the trajectory is not the \
@@ -552,6 +581,9 @@ pub fn check(out: &Path, before: &Structure, settings: &Settings) -> Result<Simu
     }
 
     let trajectory = out.join("trajectory.pdb");
+    if trajectory.is_file() {
+        trajectory_holds(&trajectory, atoms_before, wanted)?;
+    }
     Ok(Simulated {
         openmm_version: reported.openmm_version,
         platform: reported.platform,
@@ -570,6 +602,71 @@ pub fn check(out: &Path, before: &Structure, settings: &Settings) -> Result<Simu
         final_structure,
         trajectory: trajectory.is_file().then_some(trajectory),
     })
+}
+
+/// Reads every frame of the trajectory, not just the last.
+///
+/// The report says how many samples there were and the final structure says
+/// where the atoms ended up, and until this existed those were the only two
+/// things read: a trajectory with a truncated frame, a frame of some other
+/// molecule, or a coordinate that is not a number would all have passed. The
+/// file is a multi-model PDB written by `OpenMM`'s own reporter, so this reads
+/// it as records rather than as a structure -- `opendna_io::pdb` reads the
+/// first model only, which is the one thing a frame check must not do.
+///
+/// It counts models and atoms per model and parses the three coordinates of
+/// every atom. It does not check chemistry: a frame whose atoms are the right
+/// number of finite numbers in the wrong places is not something reading the
+/// file can tell.
+fn trajectory_holds(path: &Path, expected_atoms: usize, wanted: usize) -> Result<(), MdError> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| MdError::Io { what: format!("reading {}", path.display()), reason: e.to_string() })?;
+
+    let mut models = 0usize;
+    let mut atoms = 0usize;
+    let mut in_model = false;
+    for line in text.lines() {
+        if line.starts_with("MODEL") {
+            models += 1;
+            atoms = 0;
+            in_model = true;
+        } else if line.starts_with("ENDMDL") {
+            if atoms != expected_atoms {
+                return Err(MdError::TrajectoryAtoms {
+                    path: path.to_path_buf(),
+                    model: models,
+                    wanted: expected_atoms,
+                    got: atoms,
+                });
+            }
+            in_model = false;
+        } else if in_model && (line.starts_with("ATOM") || line.starts_with("HETATM")) {
+            atoms += 1;
+            for (axis, from, to) in [("x", 30, 38), ("y", 38, 46), ("z", 46, 54)] {
+                let value = line.get(from..to).map(str::trim).and_then(|t| t.parse::<f64>().ok());
+                match value {
+                    Some(number) if number.is_finite() => {}
+                    other => {
+                        return Err(MdError::NotFinite {
+                            what: format!(
+                                "the {axis} coordinate of atom {atoms} in model {models} of {}",
+                                path.display()
+                            ),
+                            value: other.map_or_else(
+                                || line.get(from..to).unwrap_or("").trim().to_string(),
+                                |number| format!("{number}"),
+                            ),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    if models != wanted {
+        return Err(MdError::TrajectoryFrames { path: path.to_path_buf(), wanted, got: models });
+    }
+    Ok(())
 }
 
 /// The report's fields, pulled out one at a time so a missing one names itself.
@@ -1004,6 +1101,61 @@ mod tests {
         std::fs::write(dir.join("report.json"), text).unwrap();
         let message = check(&dir, &before, &settings()).unwrap_err().to_string();
         assert!(message.contains("raised the potential energy"), "{message}");
+    }
+
+    /// Two models of the two-atom structure `good_run` uses, as `OpenMM`'s
+    /// reporter writes them.
+    fn trajectory_of(models: &[&str]) -> String {
+        use std::fmt::Write as _;
+        let mut text = String::new();
+        for (index, body) in models.iter().enumerate() {
+            let _ = write!(text, "MODEL     {:>4}\n{body}ENDMDL\n", index + 1);
+        }
+        text.push_str("END\n");
+        text
+    }
+
+    fn frame_atoms(x: f64) -> String {
+        format!(
+            "ATOM      1  N   ALA A   1    {x:>8.3}   0.000   0.000  1.00  0.00           N\n\
+             ATOM      2  CA  ALA A   1       1.500   0.000   0.000  1.00  0.00           C\n"
+        )
+    }
+
+    #[test]
+    fn a_trajectory_with_the_frames_the_run_reported_is_read_back() {
+        let (dir, before) = good_run("traj-good");
+        std::fs::write(dir.join("trajectory.pdb"), trajectory_of(&[&frame_atoms(0.1), &frame_atoms(0.2)]))
+            .unwrap();
+        let run = check(&dir, &before, &settings()).unwrap();
+        assert!(run.trajectory.is_some(), "the trajectory that was written is reported");
+    }
+
+    #[test]
+    fn a_trajectory_with_fewer_models_than_samples_is_refused() {
+        let (dir, before) = good_run("traj-short");
+        std::fs::write(dir.join("trajectory.pdb"), trajectory_of(&[&frame_atoms(0.1)])).unwrap();
+        let message = check(&dir, &before, &settings()).unwrap_err().to_string();
+        assert!(message.contains("1 model(s) and the run reported 2"), "{message}");
+    }
+
+    #[test]
+    fn a_trajectory_frame_missing_an_atom_is_refused() {
+        let (dir, before) = good_run("traj-atoms");
+        let truncated = "ATOM      1  N   ALA A   1       0.100   0.000   0.000  1.00  0.00           N\n";
+        std::fs::write(dir.join("trajectory.pdb"), trajectory_of(&[&frame_atoms(0.1), truncated])).unwrap();
+        let message = check(&dir, &before, &settings()).unwrap_err().to_string();
+        assert!(message.contains("model 2") && message.contains("1 atom(s)"), "{message}");
+    }
+
+    #[test]
+    fn a_trajectory_coordinate_that_is_not_a_number_is_refused() {
+        let (dir, before) = good_run("traj-nan");
+        let bad = "ATOM      1  N   ALA A   1         nan   0.000   0.000  1.00  0.00           N\n\
+                   ATOM      2  CA  ALA A   1       1.500   0.000   0.000  1.00  0.00           C\n";
+        std::fs::write(dir.join("trajectory.pdb"), trajectory_of(&[&frame_atoms(0.1), bad])).unwrap();
+        let message = check(&dir, &before, &settings()).unwrap_err().to_string();
+        assert!(message.contains("model 2"), "{message}");
     }
 
     #[test]
