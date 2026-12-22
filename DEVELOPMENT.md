@@ -43,6 +43,26 @@ Windows, `scripts/cargo-cuda.ps1` puts nvcc and MSVC on `PATH` and explains the
 version bounds; pass `-j 4` on the first build, because one nvcc per core is
 enough to exhaust memory on a many-core machine.
 
+## Checking before a push
+
+```powershell
+./scripts/gate.ps1
+```
+
+Runs `fmt`, `clippy`, `test` and `doc` over the three Rust workspaces plus
+`cargo deny`, and prints each one's **exit code**. Pass `-RootOnly` or
+`-SkipDoc` for a faster loop; it says at the end what it left out.
+
+Read it by the exit code and nothing else. Rust tools colour their output, so
+a line reading `error[E0433]` does not begin with the word `error`, and a grep
+for `^error` counts zero while the command exits 101 -- which is exactly how a
+rustdoc failure once reached CI from a local run reported as clean. `cargo doc`
+also caches, so a second run after a failure can print nothing and still fail.
+
+A clean run is not a green CI. The desktop app and wasm UI (`app/`), the MSRV
+build, the container image, the Python bindings and release signing are all
+separate CI jobs this script does not run.
+
 ## Conventions
 
 - Minimum Rust 1.95, declared identically in every workspace and checked in CI.

@@ -34,6 +34,11 @@ There is no server to run and no Python or Node toolchain to install. See
 [DEVELOPMENT.md](DEVELOPMENT.md) for the workspace layout, the GPU build, and
 the ground rules a change is held to.
 
+Before opening a pull request, run `./scripts/gate.ps1`, which runs the checks
+CI runs over the Rust workspaces and prints each one's exit code. It does not
+cover the desktop app, the MSRV build, the container or the bindings; those are
+separate CI jobs.
+
 ## Code conventions
 
 - **Rust**: `cargo fmt`; `clippy` at `pedantic` with warnings denied. An
