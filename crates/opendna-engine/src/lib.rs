@@ -42,6 +42,13 @@ use std::process::Command;
 mod fold;
 mod lock;
 
+// Docking and the PDBQT reader behind it are modules rather than root
+// re-exports, because `dock::command` and `dock::run` are the same two names
+// folding already uses at the root. `opendna_engine::dock::run` says which
+// engine is being driven; a `dock_run` would only say it less clearly.
+pub mod dock;
+pub mod pdbqt;
+
 pub use fold::{command, command_line, run, sanitise, FoldError, Folder, Prediction};
 pub use lock::{check, lockfile, LockError};
 
@@ -147,7 +154,12 @@ pub const KNOWN: &[Requirement] = &[
     },
     Requirement {
         name: "vina",
-        binaries: &["vina", "vina_split"],
+        // `vina` only. `vina_split` ships beside it and was listed here when
+        // nothing drove either, but it splits a multi-model PDBQT into one
+        // file per pose and cannot dock: finding it and reporting the docking
+        // engine as present would turn a missing dependency into a failure
+        // inside the run.
+        binaries: &["vina"],
         version_args: &["--version"],
         override_var: "OPENDNA_VINA",
         purpose: "ligand docking",

@@ -546,8 +546,61 @@ The weights are not redistributed here. `v_48_020.pt` comes from the reference
 repository, and both scripts check its SHA-256 rather than trusting a file that
 happens to be in the right place.
 
-**6. Docking, integrated.** AutoDock Vina through the adapter. A scoring
+**6. Docking, integrated. Done.** AutoDock Vina through the adapter. A scoring
 function and a conformational search written here would be a worse Vina.
+
+`opendna dock` takes a prepared receptor and a prepared ligand, a search box,
+and runs Vina. `opendna_engine::dock` builds the command line, and
+`opendna_engine::pdbqt` reads the format on both sides of it — enough of PDBQT
+to compare an output with an input, and no more, because OpenDNA cannot write
+one and will not make one.
+
+Two things are deliberately refused rather than defaulted, and both are
+refusals of a scientific claim rather than of a syntax.
+
+**Preparation.** PDBQT is PDB plus a partial charge and an AutoDock type per
+atom. Producing those is a published procedure with real chemistry in it, so
+the inputs come from `prepare_receptor` (ADFR) and Meeko's
+`mk_prepare_ligand.py`, and a file that was not prepared is refused with the
+name of the tool that prepares it. A PDB parses — the coordinates are in the
+same columns — and is still not a prepared ligand, so the check is the TORSDOF
+record Vina itself requires rather than the file extension.
+
+**The box.** It decides which pocket is being asked about. With none given the
+command exits 2 and says why; `--box-from` will compute one from the atoms of a
+file, which is arithmetic on coordinates and not a pocket-finder. A box holding
+none of the receptor's atoms is refused before the engine starts, with the
+box's extent and the receptor's printed one above the other, because that is a
+run which otherwise completes and scores the ligand against empty space.
+
+What the output checks are for is a class of failure folding does not have.
+Vina exits 0 when its search finds no pose, printing a warning to standard
+error and writing nothing; and because the output name defaults to the
+ligand's, a stale file from an earlier run has the right name and the wrong
+contents. So every pose is read back and compared with the ligand atom for atom
+by AutoDock type — not by atom count, which does not separate two molecules of
+the same size — its centre is confirmed to be inside the box, the poses are
+confirmed to be in the order Vina writes them, and there must be no more of
+them than were asked for. Each of those was falsified by breaking it on purpose
+and watching the test that holds it fail. The seed is passed explicitly on
+every run and recorded, because Vina's own default of 0 means "choose one" and
+a run without a recorded seed cannot be repeated.
+
+**Where this stops being verified.** Everything above is exercised in CI
+against the compiled binary, with a stand-in that answers `--version` and then
+behaves as Vina does when it finds nothing. The command line is built from the
+option table in Vina's own `src/main/main.cpp`, which is also where the
+`--center_x=-12.4` spelling comes from: Vina parses with Boost's
+`program_options`, which reads a bare negative number after a flag as another
+flag, and binding-site centres are routinely negative. But no affinity in this
+repository came out of AutoDock Vina. The first run against the real program
+may still find a flag spelled wrong, and the stand-in cannot catch that; it is
+in the changelog's known limitations rather than left to be discovered.
+
+Not here: `ad4` scoring, which needs affinity maps `autogrid4` computes first
+from a grid parameter file and is a second integration rather than another
+value for a flag; flexible side chains, which change what a pose is and what
+checking one means; and `--batch`, which docks a directory of ligands.
 
 **7. Molecular dynamics, integrated.** OpenMM through the adapter, which means
 a Python dependency returning to the project — as a declared, optional engine

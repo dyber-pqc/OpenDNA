@@ -32,11 +32,11 @@ Concretely, it is useful today if you are:
   every dataset file is checksummed; the published models and this repository
   provably describe the same build.
 
-It is **not** yet useful if you need docking, molecular dynamics, sequence
-design, a trained antibody model, a signed installer, or a support contract.
-Those are either absent or unfinished, and the section below says which.
-Structures it will predict, but only by driving an ESMFold or ColabFold you
-installed yourself. For antibodies it will tell you how often each 9-residue
+It is **not** yet useful if you need molecular dynamics, free-energy
+calculation, a trained antibody model, a signed installer, or a support
+contract. Those are either absent or unfinished, and the section below says
+which. Structures it will predict and ligands it will dock, but only by driving
+an ESMFold, ColabFold or AutoDock Vina you installed yourself. For antibodies it will tell you how often each 9-residue
 window of a heavy chain occurs in human repertoires, which is a count over a
 published table rather than a model — see below.
 
@@ -100,6 +100,21 @@ recognise. Without it the command exits 3 naming the file it looked for.
 model was trained to recover native sequences from backbones, and sequence
 recovery against the deposited sequence — which is what the output reports — is
 not a success rate. The output and its manifest say so in full.
+
+To dock a ligand into a receptor, with an AutoDock Vina you installed:
+
+```bash
+opendna dock -r receptor.pdbqt -l ligand.pdbqt -o poses/ \
+  --center 15.190 53.903 16.917 --size 20 20 20
+```
+
+Both inputs must already be PDBQT, from `prepare_receptor` (ADFR suite) and
+Meeko's `mk_prepare_ligand.py`; OpenDNA will not assign AutoDock types and
+partial charges, and refuses an unprepared file with the name of the tool that
+prepares it. There is no default search box, because the box decides which
+pocket is being asked about. Every pose that comes back is compared with the
+ligand that was sent, atom for atom — which is what catches a run that reported
+success and wrote nothing, or wrote a file from somewhere else.
 
 The desktop application is the same models with a structure viewer; see
 [Build](#build).
@@ -167,25 +182,33 @@ embedding model was tried and rejected: ESM-2 650M made the disorder head
 Earlier versions of this README advertised all of these. None of them is
 implemented here:
 
-- docking, molecular dynamics, or free-energy calculation
+- molecular dynamics or free-energy calculation
 - backbone design — generating a fold, rather than a sequence for one
 - any trained antibody model, light-chain or paired-chain scoring, or
   developability beyond humanness
 - any HTTP API or hosted service
 
-Sequence design has since arrived, and two of the rest changed shape rather
-than arriving. OpenDNA still folds nothing itself; what it has for that is an
-adapter that finds, identifies and pins external programs, and one command that
-uses it:
+Sequence design has since arrived, and the rest changed shape rather than
+arriving. OpenDNA still folds nothing and docks nothing itself; what it has for
+those is an adapter that finds, identifies and pins external programs, and two
+commands that use it:
 
 - **`opendna fold`** predicts structures by driving an ESMFold or ColabFold
   that you installed. With neither installed it exits 3 naming what it looked
   for. It checks that the chain each engine returns is the sequence it was
   sent, and records which engine produced each structure. See
   [the CLI reference](crates/opendna-cli/README.md#folding-a-sequence).
+- **`opendna dock`** docks a prepared ligand into a prepared receptor by
+  driving an AutoDock Vina that you installed. It will not prepare the inputs —
+  assigning AutoDock types and partial charges is left to Meeko and the ADFR
+  suite — and it will not choose a search box, because the box decides which
+  pocket is being asked about. Every pose is compared with the ligand that was
+  sent, atom for atom, which is what catches the run that reports success and
+  leaves nothing, or leaves a file from somewhere else. See
+  [the CLI reference](crates/opendna-cli/README.md#docking-a-ligand).
 - **`opendna engines`** says which external programs are present, which
-  version each reports, and pins them in an `engines.lock`. Docking and
-  molecular dynamics are declared there and not yet driven.
+  version each reports, and pins them in an `engines.lock`. Molecular dynamics
+  is declared there and not yet driven.
 - **`opendna design`** designs sequences for a backbone, running a port of
   `ProteinMPNN` in process rather than driving anything. What it does *not* do
   is say whether a design folds — see [Quick start](#quick-start).

@@ -22,6 +22,7 @@
 mod caid;
 mod checkpoint;
 mod design;
+mod dock;
 mod exit;
 mod fold;
 mod humanness;
@@ -302,6 +303,27 @@ enum Command {
         #[arg(long)]
         check: Option<PathBuf>,
     },
+    /// Dock a prepared ligand into a prepared receptor by driving an
+    /// installed AutoDock Vina.
+    ///
+    /// OpenDNA does not dock. Vina does, and this runs it, checks that the
+    /// poses it wrote are poses of the ligand that was sent, and records the
+    /// engine, the box and the seed. With no Vina installed this exits 3.
+    ///
+    /// Both inputs must already be PDBQT. Preparing them -- assigning
+    /// AutoDock atom types and partial charges -- is real chemistry with a
+    /// published procedure, so it is left to the tools that implement it:
+    /// `prepare_receptor` from the ADFR suite for the receptor, Meeko's
+    /// `mk_prepare_ligand.py` for the ligand. A file that was not prepared is
+    /// refused with the name of the tool that prepares it.
+    ///
+    /// There is no default search box. The box decides which pocket is being
+    /// asked about, which is a scientific choice and not a default; with none
+    /// given this exits 2.
+    ///
+    /// The global --models, --offline, --device and --batch-tokens options
+    /// have no effect here. No head is loaded and nothing is embedded.
+    Dock(DockArgs),
     /// Score how often each 9-residue peptide of an antibody occurs in human
     /// repertoires.
     ///
@@ -525,6 +547,79 @@ impl From<Threshold> for opendna_analysis::humanness::Stringency {
     }
 }
 
+/// What to dock, into what, in which box.
+#[derive(clap::Args)]
+struct DockArgs {
+    /// Receptor, PDBQT, from `prepare_receptor`.
+    #[arg(short, long)]
+    receptor: PathBuf,
+    /// Ligand, PDBQT, from `mk_prepare_ligand.py`.
+    #[arg(short, long)]
+    ligand: PathBuf,
+    /// Directory to write poses into. Created if it is not there.
+    #[arg(short, long)]
+    out_dir: PathBuf,
+    /// Centre of the search box, Angstrom, in the receptor's frame.
+    #[arg(long, num_args = 3, value_names = ["X", "Y", "Z"], allow_negative_numbers = true)]
+    center: Option<Vec<f64>>,
+    /// Edge lengths of the search box, Angstrom.
+    #[arg(long, num_args = 3, value_names = ["X", "Y", "Z"])]
+    size: Option<Vec<f64>>,
+    /// Build the box around the atoms of this file instead (PDBQT or PDB).
+    ///
+    /// Useful when a known ligand or a set of site residues has already
+    /// been pulled out of a structure. It is arithmetic on coordinates,
+    /// not a pocket-finder: whoever chose the file chose the site.
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["center", "size"])]
+    box_from: Option<PathBuf>,
+    /// How far past those atoms the box reaches, Angstrom.
+    #[arg(long, default_value_t = 4.0, requires = "box_from")]
+    padding: f64,
+    /// Vina's random seed, passed explicitly so the run can be repeated.
+    #[arg(long, default_value_t = 0, allow_negative_numbers = true)]
+    seed: i32,
+    /// How hard Vina searches. Its own default is 8.
+    #[arg(long, default_value_t = 8)]
+    exhaustiveness: u32,
+    /// How many poses to ask for. Vina's own default is 9.
+    #[arg(long, default_value_t = 9)]
+    num_modes: u32,
+    /// Which scoring function.
+    #[arg(long, value_enum, default_value_t = DockScoring::Vina)]
+    scoring: DockScoring,
+    /// An argument passed to Vina verbatim, after the ones OpenDNA sets.
+    ///
+    /// Not translated: a flag whose meaning OpenDNA invented would be a
+    /// flag that quietly means something else after the engine's next
+    /// release. The full command line is recorded in the manifest.
+    #[arg(long = "engine-arg", value_name = "ARG")]
+    engine_args: Vec<String>,
+    /// Fail unless the installed engines match this lockfile.
+    #[arg(long)]
+    check: Option<PathBuf>,
+}
+
+impl From<DockArgs> for dock::Request {
+    fn from(args: DockArgs) -> Self {
+        Self {
+            receptor: args.receptor,
+            ligand: args.ligand,
+            out_dir: args.out_dir,
+            centre: args.center,
+            size: args.size,
+            box_from: args.box_from,
+            padding: args.padding,
+            seed: args.seed,
+            exhaustiveness: args.exhaustiveness,
+            num_modes: args.num_modes,
+            scoring: args.scoring.into(),
+            engine_args: args.engine_args,
+            check: args.check,
+            manifest: false,
+        }
+    }
+}
+
 /// Which folding engine to drive.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
 enum FoldEngine {
@@ -539,6 +634,28 @@ impl From<FoldEngine> for opendna_engine::Folder {
         match choice {
             FoldEngine::Esmfold => Self::EsmFold,
             FoldEngine::Colabfold => Self::ColabFold,
+        }
+    }
+}
+
+/// Which of Vina's scoring functions to ask for.
+///
+/// `ad4` is deliberately absent: it scores against affinity maps that
+/// `autogrid4` has to compute first, which is a second integration rather
+/// than another value for this flag.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, ValueEnum)]
+enum DockScoring {
+    /// The Vina function, which is the engine's own default.
+    Vina,
+    /// Vinardo, a re-parameterised variant published separately.
+    Vinardo,
+}
+
+impl From<DockScoring> for opendna_engine::dock::Scoring {
+    fn from(choice: DockScoring) -> Self {
+        match choice {
+            DockScoring::Vina => Self::Vina,
+            DockScoring::Vinardo => Self::Vinardo,
         }
     }
 }
@@ -783,6 +900,7 @@ fn run() -> Result<(), Failure> {
             check,
             manifest: global.manifest,
         }),
+        Command::Dock(args) => dock::run(&dock::Request { manifest: global.manifest, ..args.into() }),
         Command::Humanness { input, table, stringency, all_windows, worst, format, output } => {
             humanness::run(&humanness::Request {
                 input,

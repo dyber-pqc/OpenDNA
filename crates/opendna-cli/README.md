@@ -472,9 +472,12 @@ model takes, and an antibody with no 9-mer `humanness` can score. 5 comes from
 structure that is not the sequence it was sent; and from `humanness` when the
 threshold asked for is finer than the table can express. For `design`, 3 also
 covers a checkpoint whose digest no longer matches what its `provenance.json`
-recorded, and 4 a residue with an incomplete backbone.
+recorded, and 4 a residue with an incomplete backbone. For `dock`, 5 covers
+every way Vina can report success without answering the question — no poses
+written, poses of another molecule, poses out of order or outside the box — and
+4 covers an unprepared input and a box that holds none of the receptor.
 
-A folding engine that fails outright is 1, deliberately. The cause could be the
+A folding or docking engine that fails outright is 1, deliberately. The cause could be the
 installation (a missing CUDA library), the input (a sequence longer than the
 engine's memory allows) or the engine itself, and nothing here can tell those
 apart; filing it under a category a caller would act on would be guessing at
@@ -570,6 +573,143 @@ conventions and a different check than "one chain, this sequence"; and any use
 of the predicted coordinates beyond writing them out. The desktop application
 opens a PDB file, so a folded model can be viewed; nothing yet feeds one back
 into a head.
+
+## Docking a ligand
+
+`opendna dock` docks a prepared ligand into a prepared receptor by driving an
+installed AutoDock Vina. OpenDNA does not dock and has nothing to fall back on:
+a scoring function and a conformational search written here would be a worse
+Vina, and with no Vina installed this exits 3 naming what it looked for.
+
+```bash
+opendna dock -r receptor.pdbqt -l ligand.pdbqt -o poses/ \
+  --center 15.190 53.903 16.917 --size 20 20 20
+```
+
+```text
+ligand.pdbqt (26 atoms) into receptor.pdbqt (4576 atoms, 312 of them in the box) through AutoDock Vina v1.2.5
+Box: centre (15.190, 53.903, 16.917) A, size 20.000 x 20.000 x 20.000 A
+Running: /usr/local/bin/vina --receptor=/work/receptor.pdbqt --ligand=/work/ligand.pdbqt --out=/work/poses/engine/poses.pdbqt --scoring=vina --center_x=15.19 --center_y=53.903 --center_z=16.917 --size_x=20 --size_y=20 --size_z=20 --seed=0 --exhaustiveness=8 --num_modes=9
+pose     affinity rmsd l.b. rmsd u.b.            centre (x, y, z)    outside
+   1      -13.230     0.000     0.000         15.11, 53.88, 16.94       0.00
+   2      -12.470     2.113     5.907         14.88, 54.02, 17.21       0.00
+   3      -11.980     1.871     2.604         15.44, 53.61, 16.52       0.31
+```
+
+The poses are written to `poses/poses.pdbqt`, which is the file Vina wrote,
+byte for byte, with a `.manifest.json` beside it. Everything the engine wrote
+is kept under `poses/engine/`.
+
+### The inputs have to be prepared, and this will not prepare them
+
+Both files must already be PDBQT — PDB's columns plus a partial charge and an
+AutoDock atom type per atom, and, for a ligand, the records saying which bonds
+may rotate. Making those is real chemistry with a published procedure behind
+it, so it is left to the tools that implement it:
+
+```bash
+prepare_receptor -r receptor.pdb -o receptor.pdbqt     # ADFR suite
+mk_prepare_ligand.py -i ligand.sdf -o ligand.pdbqt     # Meeko
+```
+
+A file that was not prepared is refused with the name of the tool that
+prepares it, rather than converted. A PDB has its coordinates in the same
+columns as a PDBQT, so it parses; what it does not have is the types and
+charges the scoring function reads, and inventing those here would be exactly
+the plausible-looking arithmetic this project was rewritten to delete.
+Different preparation of the same molecule gives a different score, which is
+why the manifest says the inputs were prepared by tools OpenDNA did not run
+and cannot identify.
+
+### There is no default search box
+
+The box decides which pocket is being asked about. That is a scientific claim,
+not a default, so with no box given this exits 2 and says why. There are two
+ways to give one:
+
+```bash
+--center X Y Z --size X Y Z          # the box, in the receptor's frame
+--box-from site.pdbqt --padding 4    # the box around a file's atoms
+```
+
+`--box-from` reads PDBQT or PDB and takes the smallest box enclosing its
+atoms, grown by the padding. It is arithmetic on coordinates and not a
+pocket-finder: whoever chose the file chose the site. A known ligand pulled out
+of a crystal structure is the usual choice.
+
+**A box that holds none of the receptor's atoms is refused before the engine
+runs**, with both extents printed side by side:
+
+```text
+Error: the search box holds none of the receptor's 4576 atoms, so this run
+would score the ligand against empty space.
+
+Box (--center/--size): centre (15.190, 53.903, 16.917), size 20.000 x 20.000 x 20.000
+Receptor:  x -31.204 to 18.339, y 2.118 to 51.882, z -9.440 to 40.118
+```
+
+That is a run which otherwise completes, scores the ligand against nothing, and
+reports affinities for it. The usual cause is coordinates taken from a
+different frame of reference, and the fix is visible as soon as the two ranges
+are next to each other.
+
+### What is checked, and what is not
+
+Docking fails quietly in ways folding does not, and each of these is caught by
+reading the output back rather than by trusting the exit status:
+
+- **Vina can succeed and write nothing.** When the search finds no pose it
+  prints a warning to standard error and exits 0. An absent or empty output
+  file is exit 5 here, with the engine's own warning printed, not a silent
+  success.
+- **A stale output file looks like a result.** Every pose is compared with the
+  ligand that was sent, atom for atom by AutoDock type — not by atom count,
+  which does not separate a molecule of the same size. A pose of something
+  else is exit 5.
+- **Poses are confirmed to be in the order Vina writes them**, best affinity
+  first, and to number no more than were asked for. A file that is not in that
+  shape was not written by the run that just finished.
+- **Each pose's centre is confirmed to be inside the search box.** Its
+  individual atoms may reach past a face — that is ordinary, and the `outside`
+  column reports how far the furthest one does, in Ångström, rather than
+  correcting it.
+
+What is *not* checked is anything about the chemistry. The affinity is Vina's
+own scoring-function estimate in kcal/mol, lower being better; it is not a
+measured binding constant, and nothing here compared a pose with an
+experimental structure. Scores are comparable between ligands docked into the
+same receptor with the same box and the same scoring function, and across
+receptors or boxes they are not comparable at all.
+
+### Repeating a run
+
+Vina's search is stochastic. `--seed` is passed explicitly on every run and
+recorded in the manifest, so the same inputs, box and seed give the same
+poses; Vina's own default of 0 means "choose one", which makes a run that did
+not pass a seed unrepeatable. `--exhaustiveness` and `--num-modes` are left at
+the engine's own defaults of 8 and 9.
+
+Anything else Vina should be told goes through `--engine-arg`, verbatim and
+repeatable, and lands in the manifest with the rest of the command line:
+
+```bash
+opendna dock -r r.pdbqt -l l.pdbqt -o poses/ --box-from site.pdbqt \
+  --engine-arg --cpu --engine-arg 8
+```
+
+`--scoring vinardo` asks for the re-parameterised variant instead. `--check
+engines.lock` refuses to start unless the installed engines are the pinned
+ones.
+
+### What is not here
+
+`ad4` scoring, which needs affinity maps `autogrid4` has to compute first from
+a grid parameter file: that is a second integration, not another value for a
+flag, and offering it here to fail later would be worse than not offering it.
+Flexible side chains (`--flex`), which change what a pose is and what checking
+one means. Batch docking over a directory of ligands, which is Vina's
+`--batch`. Any use of the poses beyond writing them out: nothing scores them
+again, clusters them, or feeds one back into a head.
 
 ## Designing a sequence for a backbone
 

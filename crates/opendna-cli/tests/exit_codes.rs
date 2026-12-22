@@ -756,3 +756,323 @@ fn design_refuses_in_the_ways_the_contract_promises() {
 
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
+
+/// A PDBQT atom record in the columns Vina reads.
+///
+/// Written out here rather than borrowed from the engine crate's tests, so
+/// that a change to the reader cannot quietly change the fixture it is tested
+/// against as well.
+fn pdbqt_atom(serial: u32, name: &str, ad: &str, xyz: [f64; 3]) -> String {
+    format!(
+        "ATOM  {serial:>5} {name:<4} UNL     1    {:8.3}{:8.3}{:8.3}  1.00  0.00     0.000 {ad:<2}",
+        xyz[0], xyz[1], xyz[2]
+    )
+}
+
+/// A prepared ligand: three atoms and the TORSDOF record Vina requires.
+fn ligand_pdbqt(types: &[&str]) -> String {
+    let mut text = String::from("ROOT\n");
+    for (index, kind) in types.iter().enumerate() {
+        let serial = u32::try_from(index).unwrap() + 1;
+        writeln!(text, "{}", pdbqt_atom(serial, &format!(" C{serial}"), kind, [f64::from(serial), 0.0, 0.0]))
+            .unwrap();
+    }
+    text.push_str("ENDROOT\nTORSDOF 2\n");
+    text
+}
+
+/// What Vina writes: one MODEL per pose, each with its affinity remark.
+fn poses_pdbqt(entries: &[(f64, &[&str])]) -> String {
+    let mut text = String::new();
+    for (index, (affinity, types)) in entries.iter().enumerate() {
+        writeln!(text, "MODEL {}", index + 1).unwrap();
+        writeln!(text, "REMARK VINA RESULT: {affinity:9.3}  {:9.3}  {:9.3}", 0.0, 0.0).unwrap();
+        for (i, kind) in types.iter().enumerate() {
+            let serial = u32::try_from(i).unwrap() + 1;
+            writeln!(
+                text,
+                "{}",
+                pdbqt_atom(serial, &format!(" C{serial}"), kind, [f64::from(serial), 0.0, 0.0])
+            )
+            .unwrap();
+        }
+        text.push_str("TORSDOF 2\nENDMDL\n");
+    }
+    text
+}
+
+/// A stand-in for Vina: answers `--version`, and otherwise exits 0 having
+/// written nothing.
+///
+/// Writing nothing is not a simplification -- it is what Vina does when its
+/// search finds no pose, and the case the contract has to get right. The
+/// tests that need an output file put one where the engine would have left
+/// it, which is the state a real run leaves behind.
+fn stand_in_vina(dir: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let path = dir.join("stand-in-vina.cmd");
+        std::fs::write(
+            &path,
+            // `echo %* | findstr` rather than `if "%1"=="--version"`: cmd
+            // treats `=` as an argument separator, so Vina's own
+            // `--receptor=path` spelling arrives as two batch parameters and
+            // the `if` is a syntax error rather than a false comparison.
+            "@echo off\r\n\
+             echo %* | findstr /C:\"--version\" >nul && (echo AutoDock Vina stand-in & exit /b 0)\r\n\
+             echo WARNING: Could not find any poses. No poses were written. 1>&2\r\n\
+             exit /b 0\r\n",
+        )
+        .unwrap();
+        path
+    }
+
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let path = dir.join("stand-in-vina.sh");
+        std::fs::write(
+            &path,
+            "#!/bin/sh\n\
+             if [ \"$1\" = \"--version\" ]; then echo 'AutoDock Vina stand-in'; exit 0; fi\n\
+             echo 'WARNING: Could not find any poses. No poses were written.' >&2\n\
+             exit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+}
+
+/// Run the binary with the environment a dock test needs.
+///
+/// The override is always set, so a machine with a real Vina on `PATH` cannot
+/// turn "no engine" into a docking run -- or, worse, into a docking run of
+/// these fixtures.
+fn run_dock(engine: Option<&Path>, args: &[&str]) -> (i32, String) {
+    let nowhere = std::env::temp_dir().join("opendna-no-such-engine");
+    let vina = engine.map_or(nowhere, Path::to_path_buf);
+    let output =
+        Command::new(env!("CARGO_BIN_EXE_opendna")).args(args).env("OPENDNA_VINA", &vina).output().unwrap();
+    let said =
+        format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    (output.status.code().unwrap_or(-1), said)
+}
+
+/// `dock`'s share of the contract, which needs no heads and no real engine.
+///
+/// Two cases carry most of the weight, and both are runs where Vina reported
+/// success:
+///
+/// * it wrote no poses at all, which it does by exiting 0 with a warning on
+///   standard error;
+/// * it left a file holding poses of a different molecule, which is what a
+///   stale output from an earlier run looks like.
+///
+/// Neither is a crash and neither shows up in an exit status, so each is
+/// caught only by reading the output back and comparing it with the input.
+#[test]
+fn docking_refuses_in_the_ways_the_contract_promises() {
+    let base = scratch("dock");
+    let mut failures = Vec::new();
+
+    let receptor = base.join("receptor.pdbqt");
+    std::fs::write(
+        &receptor,
+        format!(
+            "{}\n{}\n",
+            pdbqt_atom(1, " N  ", "N", [0.0, 0.0, 0.0]),
+            pdbqt_atom(2, " CA ", "C", [1.5, 0.0, 0.0])
+        ),
+    )
+    .unwrap();
+
+    let ligand = base.join("ligand.pdbqt");
+    std::fs::write(&ligand, ligand_pdbqt(&["C", "N", "O"])).unwrap();
+
+    let r = receptor.to_str().unwrap();
+    let l = ligand.to_str().unwrap();
+    let out = |tag: &str| base.join(tag).to_str().unwrap().to_string();
+
+    // A box is a scientific choice, so there is no default and no guess.
+    let (code, said) = run_dock(None, &["dock", "-r", r, "-l", l, "-o", &out("a")]);
+    check(&mut failures, 2, "no search box", code, "decides which pocket", &said);
+
+    // An input that is not there is the input's problem, named.
+    let (code, said) = run_dock(
+        None,
+        &[
+            "dock",
+            "-r",
+            r,
+            "-l",
+            "nope.pdbqt",
+            "-o",
+            &out("b"),
+            "--center",
+            "0",
+            "0",
+            "0",
+            "--size",
+            "20",
+            "20",
+            "20",
+        ],
+    );
+    check(&mut failures, 4, "a ligand that is not there", code, "nope.pdbqt", &said);
+
+    // A PDB has coordinates in the same columns, so it parses -- and is still
+    // not a prepared ligand. The message has to name the tool that prepares
+    // one, because that is the whole of the fix.
+    let unprepared = base.join("unprepared.pdbqt");
+    std::fs::write(
+        &unprepared,
+        "ATOM      1  C1  UNL A   1       1.000   0.000   0.000  1.00  0.00           C\n",
+    )
+    .unwrap();
+    let (code, said) = run_dock(
+        None,
+        &[
+            "dock",
+            "-r",
+            r,
+            "-l",
+            unprepared.to_str().unwrap(),
+            "-o",
+            &out("c"),
+            "--center",
+            "0",
+            "0",
+            "0",
+            "--size",
+            "20",
+            "20",
+            "20",
+        ],
+    );
+    check(&mut failures, 4, "a ligand that was never prepared", code, "mk_prepare_ligand.py", &said);
+
+    // A box nowhere near the receptor would score the ligand against empty
+    // space, and the run is refused before the engine is even looked for.
+    let (code, said) = run_dock(
+        None,
+        &[
+            "dock",
+            "-r",
+            r,
+            "-l",
+            l,
+            "-o",
+            &out("d"),
+            "--center",
+            "500",
+            "500",
+            "500",
+            "--size",
+            "20",
+            "20",
+            "20",
+        ],
+    );
+    check(&mut failures, 4, "a box that misses the receptor", code, "none of the receptor's", &said);
+
+    // No engine is an installation problem, and nothing here docks without it.
+    let (code, said) = run_dock(
+        None,
+        &["dock", "-r", r, "-l", l, "-o", &out("e"), "--center", "0", "0", "0", "--size", "20", "20", "20"],
+    );
+    check(&mut failures, 3, "no vina installed", code, "vina is not installed", &said);
+
+    assert!(failures.is_empty(), "the dock contract does not hold:\n\n{}", failures.join("\n\n"));
+}
+
+/// What `dock` does with what the engine wrote, which is where the two
+/// quiet failures live.
+///
+/// Both are runs where Vina reported success: one wrote no poses at all,
+/// which it does by exiting 0 with a warning on standard error, and one left
+/// a file holding poses of a different molecule, which is what a stale output
+/// from an earlier run looks like. Neither is a crash and neither shows up in
+/// an exit status, so each is caught only by reading the output back and
+/// comparing it with the input.
+#[test]
+fn docking_checks_what_the_engine_wrote() {
+    let base = scratch("dock-output");
+    let mut failures = Vec::new();
+
+    let receptor = base.join("receptor.pdbqt");
+    std::fs::write(
+        &receptor,
+        format!(
+            "{}\n{}\n",
+            pdbqt_atom(1, " N  ", "N", [0.0, 0.0, 0.0]),
+            pdbqt_atom(2, " CA ", "C", [1.5, 0.0, 0.0])
+        ),
+    )
+    .unwrap();
+    let ligand = base.join("ligand.pdbqt");
+    std::fs::write(&ligand, ligand_pdbqt(&["C", "N", "O"])).unwrap();
+
+    let r = receptor.to_str().unwrap();
+    let l = ligand.to_str().unwrap();
+    let out = |tag: &str| base.join(tag).to_str().unwrap().to_string();
+    let engine = stand_in_vina(&base);
+    // The engine ran, exited 0 and wrote nothing. This is the case a caller
+    // that only reads the exit status gets wrong.
+    let (code, said) = run_dock(
+        Some(&engine),
+        &["dock", "-r", r, "-l", l, "-o", &out("f"), "--center", "0", "0", "0", "--size", "20", "20", "20"],
+    );
+    check(&mut failures, 5, "an engine that wrote no poses", code, "wrote no poses", &said);
+
+    // A file left over from a run of something else: right name, right place,
+    // wrong molecule.
+    let stale = base.join("g");
+    std::fs::create_dir_all(stale.join("engine")).unwrap();
+    std::fs::write(stale.join("engine/poses.pdbqt"), poses_pdbqt(&[(-9.5, &["C", "N", "S"])])).unwrap();
+    let (code, said) = run_dock(
+        Some(&engine),
+        &["dock", "-r", r, "-l", l, "-o", &out("g"), "--center", "0", "0", "0", "--size", "20", "20", "20"],
+    );
+    check(&mut failures, 5, "poses of another molecule", code, "not the ligand that was docked", &said);
+
+    // And the run that should work: the same stand-in, over an output file
+    // holding poses of the ligand that was sent.
+    let good = base.join("h");
+    std::fs::create_dir_all(good.join("engine")).unwrap();
+    std::fs::write(
+        good.join("engine/poses.pdbqt"),
+        poses_pdbqt(&[(-9.5, &["C", "N", "O"]), (-8.0, &["C", "N", "O"])]),
+    )
+    .unwrap();
+    let (code, said) = run_dock(
+        Some(&engine),
+        &["dock", "-r", r, "-l", l, "-o", &out("h"), "--center", "0", "0", "0", "--size", "20", "20", "20"],
+    );
+    check(&mut failures, 0, "a working dock", code, "2 pose(s)", &said);
+    if code == 0 {
+        let written = std::fs::read(good.join("poses.pdbqt")).unwrap();
+        let engine_file = std::fs::read(good.join("engine/poses.pdbqt")).unwrap();
+        if written != engine_file {
+            failures.push("the poses written are not the bytes the engine wrote".to_string());
+        }
+
+        // The manifest is written by default, and a docking manifest without
+        // the box is a score without the question it answers.
+        let manifest = std::fs::read_to_string(good.join("poses.manifest.json")).unwrap();
+        for needed in [
+            "\"task\": \"dock\"",
+            "\"centre_angstrom\"",
+            "\"size_angstrom\"",
+            "\"seed\": 0",
+            "\"receptor_atoms_inside\": 2",
+            "\"affinity_kcal_per_mol\": -9.5",
+        ] {
+            if !manifest.contains(needed) {
+                failures.push(format!("the manifest does not record {needed}:\n{manifest}"));
+            }
+        }
+    }
+
+    assert!(failures.is_empty(), "the dock contract does not hold:\n\n{}", failures.join("\n\n"));
+}

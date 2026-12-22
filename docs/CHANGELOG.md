@@ -111,6 +111,16 @@ triaging a few hundred candidates.
 - `--checkpoint` records results as they are produced and continues an
   interrupted run from the last complete chunk. Verified byte-identical to an
   uninterrupted run, including after a real process kill.
+- `dock` docks a prepared ligand into a prepared receptor by driving an
+  installed AutoDock Vina. It prepares nothing — PDBQT inputs come from Meeko
+  and the ADFR suite — and chooses no search box, because the box decides which
+  pocket is being asked about and that is a claim rather than a default. Every
+  pose is read back and compared with the ligand that was sent, atom for atom
+  by AutoDock type, which is what catches the two ways a docking run goes
+  quietly wrong: Vina exits 0 having written nothing when its search finds no
+  pose, and a stale output file from an earlier run has the right name and the
+  wrong molecule. Both are exit 5. A box holding none of the receptor's atoms
+  is refused before the engine runs, with both extents printed.
 - `design` writes sequences for a backbone, running a port of `ProteinMPNN`
   (MIT) in process. The weights are not redistributed:
   `scripts/convert_proteinmpnn.py` converts the published `.pt` once, checking
@@ -219,6 +229,21 @@ triaging a few hundred candidates.
 - **One machine.** Every measurement in the documentation comes from a single
   Windows workstation with an RTX 2000 Ada. Cross-platform numerical agreement
   is untested.
+- **`dock` has never been run against a real AutoDock Vina here.** The flags,
+  the PDBQT reading and every refusal are exercised in CI against the compiled
+  binary with a stand-in engine, and the command line is built from the option
+  table in Vina's own `src/main/main.cpp` rather than from memory. What has not
+  happened is a run of the real program: no affinity in this repository came
+  out of Vina, and the first real run may still find a flag spelled wrong. The
+  stand-in cannot catch that.
+- **`dock` is one ligand into a rigid receptor.** No flexible side chains
+  (`--flex`), no batch mode over a directory of ligands, and no `ad4` scoring,
+  which needs affinity maps `autogrid4` computes first. Nothing scores, clusters
+  or re-ranks the poses after Vina writes them.
+- **A docking score is not a measurement.** The affinity is Vina's own scoring
+  function in kcal/mol. Nothing here compared a pose with an experimental
+  structure, and scores from different receptors, boxes or scoring functions
+  are not comparable with each other.
 - **`design` is checked against the shapes in CI and the numbers locally.**
   Reproducing the reference needs its weights, which are not in the repository,
   so those comparisons are `#[ignore]`d. CI checks the neighbour graph, the

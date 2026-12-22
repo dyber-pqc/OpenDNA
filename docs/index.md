@@ -47,14 +47,24 @@ measured metrics, and its limitations.
 
 Earlier documentation advertised structure prediction, docking, molecular
 dynamics, sequence design, antibody modelling, and an HTTP API. The rewrite
-shipped with none of them, and OpenDNA still computes no structure and no
-trajectory itself.
+shipped with none of them, and OpenDNA still computes no structure, no pose and
+no trajectory itself.
 
-Two have since come back, each in the only form that is honest.
+Four have since come back, each in the only form that is honest.
 
 `opendna fold` drives an ESMFold or ColabFold that you installed, checks that
 the chain it returns is the sequence it was sent, and records which engine
 produced each file. With no engine installed it refuses.
+
+`opendna dock` drives an AutoDock Vina that you installed. It checks that the
+poses it wrote are poses of the ligand that was sent and that they sit in the
+box that was asked for, and it records the engine, the box and the seed. It
+prepares nothing — PDBQT inputs come from Meeko and the ADFR suite — and it
+chooses no box, because the box decides which pocket is being asked about.
+
+`opendna design` designs sequences for a backbone, running a port of
+ProteinMPNN in process rather than driving anything. It does not say whether a
+design folds.
 
 `opendna humanness` reports, for each overlapping 9-residue window of an
 antibody heavy chain, the fraction of human donors whose repertoire contains
@@ -64,9 +74,9 @@ antibody head that was planned instead was dropped on measurement — a lookup
 table on the V gene call separates human from mouse at 98.5% against a 68.9%
 baseline, so a head's accuracy would have restated the germline catalogue.
 
-Docking and molecular dynamics are declared to the same engine adapter and not
-yet driven; sequence design and the HTTP API are not built, and antibody work
-beyond humanness — light chains, paired chains, developability — is not either.
+Molecular dynamics is declared to the same engine adapter and not yet driven;
+the HTTP API is not built, and antibody work beyond humanness — light chains,
+paired chains, developability — is not either.
 [The roadmap](ROADMAP.md) says what is next and in what order.
 
 The rest is listed here because a reader who remembers the old pages deserves a

@@ -554,6 +554,157 @@ pub fn write_design(run: &DesignRun<'_>, output: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// One of the two files a docking run reads.
+pub struct DockInput<'a> {
+    /// The path as given.
+    pub label: &'a str,
+    /// The bytes as read, which is what gets hashed.
+    pub bytes: &'a [u8],
+    /// How many atoms were parsed out of it.
+    pub atoms: usize,
+}
+
+/// What one docking run should be able to say about itself.
+///
+/// Beyond the engine, which [`FoldRun`] already records the same way, the
+/// thing that has to be written down here is the search box. A docking score
+/// is an answer to "how well does this ligand fit in this volume", and a
+/// manifest that recorded the score without the volume would record half the
+/// question. The seed is here for the same reason: Vina's search is
+/// stochastic, and a run without a recorded seed cannot be repeated.
+pub struct DockRun<'a> {
+    /// The engine as discovered.
+    pub engine: &'a opendna_engine::Engine,
+    /// The command as run, program first.
+    pub command: &'a [String],
+    /// When it started, UTC.
+    pub started: chrono::DateTime<chrono::Utc>,
+    /// Wall clock for the run.
+    pub elapsed: std::time::Duration,
+    /// The receptor.
+    pub receptor: DockInput<'a>,
+    /// The ligand.
+    pub ligand: DockInput<'a>,
+    /// The box, the seed and the rest of what was asked for.
+    pub settings: &'a opendna_engine::dock::Settings,
+    /// The file the box was built around, if it was built rather than given.
+    pub box_from: Option<&'a Path>,
+    /// The padding used to build it, if it was built.
+    pub padding: Option<f64>,
+    /// Where the poses were written.
+    pub output: &'a Path,
+    /// The run as the engine left it.
+    pub docked: &'a opendna_engine::dock::Docked,
+    /// The engine's own output file, kept rather than deleted.
+    pub engine_file: &'a Path,
+}
+
+/// Render a docking manifest.
+pub fn render_dock(run: &DockRun<'_>) -> String {
+    let site = run.settings.site;
+    let doc = json!({
+        "opendna_version": env!("CARGO_PKG_VERSION"),
+        "manifest_version": 1,
+        "task": "dock",
+        "run": {
+            "started_utc": run.started.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            "seconds": (run.elapsed.as_millis() as f64) / 1000.0,
+            "arguments": std::env::args().skip(1).collect::<Vec<_>>(),
+            "engine_command": run.command,
+        },
+        "engine": {
+            "name": run.engine.name,
+            "version": run.engine.version,
+            "path": shown(&run.engine.path),
+            "sha256": run.engine.sha256,
+            "identification": match run.engine.identification {
+                opendna_engine::Identification::Executable => "executable",
+                opendna_engine::Identification::EntryPoint => "entry-point",
+            },
+            "identification_covers": "the digest identifies the vina executable that ran. It says \
+                                      nothing about the tools that prepared the inputs, which are \
+                                      not run by OpenDNA and are not recorded here.",
+        },
+        "input": {
+            "receptor": {
+                "path": run.receptor.label.replace('\\', "/"),
+                "sha256": sha256(run.receptor.bytes),
+                "bytes": run.receptor.bytes.len(),
+                "atoms": run.receptor.atoms,
+            },
+            "ligand": {
+                "path": run.ligand.label.replace('\\', "/"),
+                "sha256": sha256(run.ligand.bytes),
+                "bytes": run.ligand.bytes.len(),
+                "atoms": run.ligand.atoms,
+            },
+        },
+        "search_box": {
+            "centre_angstrom": site.centre,
+            "size_angstrom": site.size,
+            "chosen_by": if run.box_from.is_some() { "box-from" } else { "centre and size given" },
+            "built_around": run.box_from.map(shown),
+            "padding_angstrom": run.padding,
+            "receptor_atoms_inside": run.docked.receptor_atoms_in_box,
+        },
+        "settings": {
+            "scoring": run.settings.scoring.flag(),
+            "seed": run.settings.seed,
+            "exhaustiveness": run.settings.exhaustiveness,
+            "num_modes": run.settings.num_modes,
+        },
+        "output": {
+            "path": shown(run.output),
+            "sha256": sha256(&run.docked.bytes),
+            "bytes": run.docked.bytes.len(),
+            "engine_file": shown(run.engine_file),
+            "poses": run.docked.poses.iter().map(|pose| json!({
+                "model": pose.model,
+                "affinity_kcal_per_mol": pose.result.affinity,
+                "rmsd_lower_bound_angstrom": pose.result.rmsd_lb,
+                "rmsd_upper_bound_angstrom": pose.result.rmsd_ub,
+                "atoms": pose.atoms,
+                "centroid_angstrom": pose.centroid,
+                "furthest_atom_outside_box_angstrom":
+                    (pose.furthest_atom_outside * 1000.0).round() / 1000.0,
+            })).collect::<Vec<_>>(),
+        },
+        "verification": "every pose was read back and compared with the ligand that was sent, \
+                         atom for atom by AutoDock type; each pose's centre was confirmed to be \
+                         inside the search box; and the poses were confirmed to be ordered by \
+                         affinity, as Vina writes them. A run that produced no poses is an error \
+                         here rather than an empty success, because Vina exits 0 in that case.",
+        "limitations": [
+            "OpenDNA did not dock anything. It ran the engine named above and checked that what \
+             came back is the ligand that was sent, in the box that was asked for.",
+            "The affinity is the scoring function's own estimate in kcal/mol. It is not a \
+             measured binding constant, and nothing here compared these poses with an \
+             experimental structure.",
+            "The receptor was rigid. No side chain was allowed to move, there is no explicit \
+             water, and nothing was minimised afterwards.",
+            "The search box was chosen by whoever ran the command. A different box can give a \
+             different answer, and nothing here checked that this box is a binding site.",
+            "Scores are comparable between ligands docked into the same receptor with the same \
+             box and the same scoring function. Across receptors, boxes or scoring functions \
+             they are not.",
+            "The inputs were prepared by tools OpenDNA did not run and cannot identify. \
+             Different preparation of the same molecule gives different atom types and partial \
+             charges, and so a different score.",
+        ],
+    });
+    format!("{}\n", serde_json::to_string_pretty(&doc).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}")))
+}
+
+/// Write the docking manifest beside `output`.
+///
+/// # Errors
+/// If the file cannot be written, for the same reason as [`fn@write`].
+pub fn write_dock(run: &DockRun<'_>, output: &Path) -> Result<PathBuf> {
+    let path = path_for(output);
+    std::fs::write(&path, render_dock(run)).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
