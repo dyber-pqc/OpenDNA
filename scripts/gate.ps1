@@ -13,15 +13,24 @@
     What it covers:
 
       root       fmt, clippy, test, doc   (crates/)
+      app        fmt, clippy, test, doc   (app/)
       datasets   fmt, clippy, test, doc   (datasets/)
       training   fmt, clippy, test, doc   (training/)
       deny       cargo deny check licenses bans sources advisories
 
+    `app/` was left out of this script when it was written, on the grounds
+    that the desktop app needs trunk, the wasm32-unknown-unknown target and a
+    Mol* fetch. That is true of *bundling* it, and not of these four checks:
+    `cargo fmt`, `clippy`, `test` and `doc` on that workspace need none of it.
+    Leaving it out hid a rustdoc error -- public documentation linking to a
+    private module -- that no check anywhere was running, because the Desktop
+    app CI job builds and does not `cargo doc`. So it is in.
+
     What it does not cover, and CI does:
 
-      * The desktop app and the wasm UI (`app/`). Those need trunk, the
-        wasm32-unknown-unknown target and a Mol* fetch, so they are left to
-        the "Desktop app" job rather than half-run here.
+      * Bundling the desktop app and building the wasm UI. Those do need
+        trunk, the wasm32 target and the Mol* fetch, and they are left to the
+        "Desktop app" job rather than half-run here.
       * The MSRV build, the container image, the Python bindings and the
         release signing. Those are separate CI jobs on their own runners.
 
@@ -39,9 +48,9 @@
 
 .PARAMETER RootOnly
     Run only the root workspace's four checks and cargo deny. Faster, and
-    enough while working in crates/ alone -- but datasets/ and training/ have
-    each broken on a doc link that the root workspace never sees, so run the
-    whole thing before pushing.
+    enough while working in crates/ alone -- but app/, datasets/ and training/
+    have each broken on a doc link that the root workspace never sees, so run
+    the whole thing before pushing.
 
 .PARAMETER SkipDoc
     Leave out the rustdoc checks. They are the slowest of the four and the
@@ -114,6 +123,7 @@ function Invoke-Gate {
 $workspaces = if ($RootOnly) { @(@{ Name = 'root'; Dir = '.' }) } else {
     @(
         @{ Name = 'root';     Dir = '.' },
+        @{ Name = 'app';      Dir = 'app' },
         @{ Name = 'datasets'; Dir = 'datasets' },
         @{ Name = 'training'; Dir = 'training' }
     )
@@ -156,9 +166,9 @@ $failed = @($results | Where-Object { $_.Exit -ne 0 })
 Write-Host ''
 if ($failed.Count -eq 0) {
     $skipped = @()
-    if ($RootOnly) { $skipped += 'datasets and training' }
+    if ($RootOnly) { $skipped += 'app, datasets and training' }
     if ($SkipDoc) { $skipped += 'the rustdoc checks' }
-    $skipped += 'app/, MSRV, the container, the Python bindings and signing'
+    $skipped += 'bundling the app, the wasm UI, MSRV, the container, the Python bindings and signing'
     Write-Host "All $($results.Count) checks exited 0. Not covered here: $($skipped -join '; ')." `
         -ForegroundColor Green
     exit 0

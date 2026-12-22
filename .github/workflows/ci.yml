@@ -98,6 +98,13 @@ jobs:
       - run: cargo clippy -p opendna-desktop -p opendna-app-protocol -p xtask --all-targets --locked -- -D warnings
       - run: cargo clippy -p opendna-ui --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
       - run: cargo test -p opendna-desktop -p opendna-app-protocol -p opendna-ui --locked
+      # This job built and tested the app from the day it was written and never
+      # documented it, so a rustdoc error here was caught by nothing anywhere:
+      # the other three workspaces run this and app/ did not. One such error
+      # was sitting in opendna-desktop when this step was added.
+      - run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
 
   # The dataset builder and the training pipeline are separate workspaces, so
   # the root `rust` job does not reach them. Ubuntu only: both pull in heavy
