@@ -1996,6 +1996,32 @@ triaging a few hundred candidates.</p>
   pose, and a stale output file from an earlier run has the right name and the
   wrong molecule. Both are exit 5. A box holding none of the receptor's atoms
   is refused before the engine runs, with both extents printed.</li>
+<li><code>md</code> minimises a structure and runs molecular dynamics by driving an
+  installed OpenMM. OpenMM is a library rather than a program, which makes this
+  unlike the other engine commands: there is no command line to build and no
+  choices the engine makes on its own, so the method — force field, integrator,
+  timestep, constraints, non-bonded treatment — is a Python script the binary
+  carries, writes into the output directory before the run, executes from
+  there, and records in the manifest by SHA-256. A result can be traced to the
+  exact program that produced it. The cost of that is that OpenDNA cannot
+  attribute any choice to the engine, so the choices that are scientific claims
+  have no defaults: with no <code>--forcefield</code> named this exits 2, and so does a
+  timestep longer than the constraints support, because that run finishes and
+  is wrong. A structure with no hydrogens is refused with the <code>pdbfixer</code>
+  command that adds them. What came back is read against what went in — same
+  atoms in the report and in the file, finite coordinates, a minimisation that
+  did not raise the energy, as many samples as were asked for, and a mean temperature
+  within ten standard deviations of the target, which detects a thermostat that
+  is not acting and nothing subtler. <strong>What comes out is a trajectory and some
+  energies</strong>: no stability, no affinity, no free energy, and no RMSD, RMSF or
+  radius of gyration. <code>v0.5.x</code> printed those, sometimes from a heuristic
+  fallback when OpenMM was absent, and that fallback is the specific thing this
+  rewrite exists to delete. A cutoff larger than half the periodic box is
+  refused at exit 2, reading the box out of <code>CRYST1</code>, because OpenMM refuses it
+  as a traceback asking to be reported; and the two failures the script
+  diagnoses itself — a force field that will not load, a structure it cannot
+  parameterise — come back as exit 4 with that diagnosis rather than as a bug
+  report.</li>
 <li><code>design</code> writes sequences for a backbone, running a port of <code>ProteinMPNN</code>
   (MIT) in process. The weights are not redistributed:
   <code>scripts/convert_proteinmpnn.py</code> converts the published <code>.pt</code> once, checking
@@ -2087,6 +2113,21 @@ triaging a few hundred candidates.</p>
 </ul>
 <h3 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong><code>md</code> has been run against OpenMM 8.6.1, and that run found two defects.</strong>
+  It compared the minimised energy against the energy of the file as given,
+  rather than against the constrained structure the minimiser actually starts
+  from, and so refused a working OpenMM over a 0.11 kJ/mol rise on an
+  already-minimised input. And a misspelled force field name came back as exit
+  1 asking for a bug report rather than as a bad input. Both are fixed, and
+  both are the kind of thing a stand-in interpreter cannot find. This is what
+  happened to <code>dock</code> one tranche ago, for the same reason.</li>
+<li><strong>What <code>md</code> has been run on is a smoke test, not validation.</strong> Twenty-two
+  atoms for four picoseconds, and a 232-atom water box for one. Nothing has
+  been compared against a published trajectory, no run is long enough to
+  sample anything, and only the Reference and CPU platforms have been
+  exercised -- CUDA has not run at all. The thermostat check passed at 269.6 K
+  against a 300 K target, which is the documented band working and also a
+  demonstration of how little it can say on a small system.</li>
 <li><strong>No signed installers.</strong> Operating systems will warn. The release pipeline
   is wired for Windows Authenticode, Apple notarization and a GPG signature
   over the checksums, and uses whichever credentials are present, but none has

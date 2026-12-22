@@ -1401,10 +1401,74 @@ on the warning in <code>src/lib/vina.cpp</code>. One machine, one version, one r
 from a grid parameter file and is a second integration rather than another
 value for a flag; flexible side chains, which change what a pose is and what
 checking one means; and <code>--batch</code>, which docks a directory of ligands.</p>
-<p><strong>7. Molecular dynamics, integrated.</strong> OpenMM through the adapter, which means
-a Python dependency returning to the project — as a declared, optional engine
-rather than as the backend the rewrite deleted. Free-energy calculation sits on
-top of this and comes after it, not beside it.</p>
+<p><strong>7. Molecular dynamics, integrated. Done.</strong> <code>opendna md</code> minimises a
+structure and integrates it through an installed OpenMM. The Python dependency
+is back, as a declared optional engine rather than as the backend the rewrite
+deleted: the adapter looks for an interpreter that can <code>import openmm</code> and
+pins it, and with none present the command exits 3.</p>
+<p>This tranche is unlike the other three engine integrations, and the difference
+decided its shape. OpenMM is a library, not a program. There is no command
+line to build, and no choices the engine makes on its own — something has to
+pick the force field, the integrator, the timestep, the constraints and the
+non-bonded treatment. That something is OpenDNA, which means the method is
+OpenDNA's code and not the engine's.</p>
+<p>So the method is a file. A Python script embedded in the binary, written into
+the output directory before the run, executed from there, and recorded in the
+manifest by SHA-256, alongside the settings file holding every value it was
+given. Two hundred lines, meant to be read. A number from this command can be
+traced to the exact program that produced it rather than to a version string.</p>
+<p>What that costs is the defence the other commands have. OpenDNA cannot say
+"the engine chose that" about anything here, so the choices that are
+scientific claims carry no defaults: no force field named is exit 2, and a
+timestep longer than the constraints support is exit 2 as well, because bond
+vibrations involving hydrogen have a period near 10 fs and a 2 fs step without
+them held rigid produces a trajectory that runs to the end and is wrong. A
+structure with no hydrogens is refused with the <code>pdbfixer</code> command that adds
+them; hydrogens, missing atoms, protonation states, solvent and counter-ions
+are all decisions taken before this command and none of them is guessed here.</p>
+<p>Ten checks run on what comes back, and each was confirmed to fail a test when
+broken on purpose — including two that initially masked each other, where the
+atom count in the report and the atom count in the written file each caught
+what the other was meant to, so neither was being tested. The fix was a test
+per check and an error that names which claim it came from. The temperature
+check deserves its own note: the band is ten standard deviations of the
+expected fluctuation, <code>T * sqrt(2/N)</code>, which is far too loose to be a
+measurement and is meant to be. A short run from a minimised structure
+legitimately heats, and a check tight enough to notice that would fail honest
+runs; what this catches is a thermostat that never acted, which misses by
+hundreds of kelvin.</p>
+<p><strong>What the real run found.</strong> OpenMM 8.6.1 was installed and the command run
+against it, and the first run refused a working engine. It compared the
+minimised energy against the energy of the structure as the file gave it —
+but OpenMM moves the atoms onto the constraints before minimising, and on an
+input that was already at a minimum that move raised the energy by
+0.11 kJ/mol. A correct minimiser read as a broken one. The baseline is now the
+constrained structure, which is where the minimiser actually starts, and the
+report carries both numbers. The second finding was softer: a misspelled force
+field name came back as exit 1 asking for a bug report. The script already
+diagnosed it cleanly; the Rust side threw the diagnosis away by mapping every
+non-zero exit to the same error. Those two refusals now exit 4 with OpenMM's
+own words. A third change came out of the water box: a cutoff larger than half
+the periodic box is refused at exit 2 rather than reaching OpenMM and
+returning a traceback.</p>
+<p>This is the third tranche in a row where running the real engine found
+something the tests could not. <code>dock</code> found a flag passthrough broken since
+<code>fold</code> was written; this found a check that refused correct work. Writing
+against documentation gets the API right and the behaviour wrong.</p>
+<p><strong>Where this still stops being verified.</strong> Twenty-two atoms for four
+picoseconds, and 232 atoms of water for one. Nothing has been compared against
+a published trajectory, no run is long enough to sample anything, and only the
+Reference and CPU platforms have run — CUDA, which is what anybody would
+actually use, has not. The thermostat check passed at 269.6 K against a 300 K
+target, which is the band working as documented and also a fair demonstration
+that on a small system it cannot say much. All of this is in the changelog's
+known limitations rather than left to be discovered.</p>
+<p>Not here: free energy of any kind, which sits on top of this and comes after
+it; replica exchange; barostats, so this runs NVT and a system that should be
+at constant pressure has no way to be; implicit solvent and membranes; and any
+analysis of the trajectory at all — no RMSD, RMSF or radius of gyration.
+<code>v0.5.x</code> printed those numbers, sometimes from a heuristic that ran when
+OpenMM was absent, which is the specific thing this rewrite exists to delete.</p>
 <p><strong>8. An HTTP API, if it is still wanted.</strong> Technically days of work and the
 only item here that cuts against the project's own premise: "no server, no
 account, no network: sequences stay where you opened them" is in the first
