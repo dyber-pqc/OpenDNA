@@ -534,6 +534,67 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added-the-layout-a-caid-submission-is-read-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added — the layout a CAID submission is read from
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed-a-refused-hugging-face-token-is-no-longer-worse-than-none" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed — a refused Hugging Face token is no longer worse than none
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed-the-caid-checker-rejected-the-clis-own-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed — the CAID checker rejected the CLI's own output
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed-predict-refuses-a-sequence-containing-" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed — predict refuses a sequence containing -
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v060-rc1-2026-11-16" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1203,6 +1264,67 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unreleased
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added-the-layout-a-caid-submission-is-read-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added — the layout a CAID submission is read from
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed-a-refused-hugging-face-token-is-no-longer-worse-than-none" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed — a refused Hugging Face token is no longer worse than none
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fixed-the-caid-checker-rejected-the-clis-own-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed — the CAID checker rejected the CLI's own output
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changed-predict-refuses-a-sequence-containing-" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changed — predict refuses a sequence containing -
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v060-rc1-2026-11-16" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1864,6 +1986,71 @@ first and known limitations are stated rather than left to be discovered.</p>
 pre-1.0: the command-line interface, the file formats and the head metadata
 schema may still change between minor versions, and when they do it will be
 said here.</p>
+<h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
+<p>Changes made after <code>v0.6.0-rc1</code> was tagged. Nothing here is in that tag.</p>
+<h3 id="added-the-layout-a-caid-submission-is-read-from">Added — the layout a CAID submission is read from<a class="headerlink" href="#added-the-layout-a-caid-submission-is-read-from" title="Permanent link">&para;</a></h3>
+<p><code>predict --format caid --caid-dir out/</code> writes one file per target under
+<code>out/disorder/&lt;accession&gt;.caid</code>, which is the layout CAID's harness reads, with
+the provenance that cannot go inside those files in <code>out/provenance.txt</code>
+beside them. <code>-o</code> still writes the single document, and both can be given at
+once. Verified against all 319 CAID3 Disorder-PDB targets: every accession,
+every residue column against the reference sequence, every score at three
+decimals, and every binary call against the head's own threshold.</p>
+<p>A run that would leave a target behind from an earlier one into the same
+directory is refused, because the submission is the whole directory rather
+than the files the last run wrote. Re-running the same targets overwrites them
+and is allowed.</p>
+<p>This is the output half of a CAID entry. The container half is not done — CI
+builds an image, but it has never been run against CAID's harness contract,
+and the 600 MB embedding model would have to be inside it. See
+<a href="../crates/opendna-cli/CAID.md">CAID.md</a>, which now also records that our
+fourth column uses the head's calibrated threshold of 0.34 while their
+three-column path would derive a call at 0.5, so the two disagree on purpose.</p>
+<h3 id="fixed-a-refused-hugging-face-token-is-no-longer-worse-than-none">Fixed — a refused Hugging Face token is no longer worse than none<a class="headerlink" href="#fixed-a-refused-hugging-face-token-is-no-longer-worse-than-none" title="Permanent link">&para;</a></h3>
+<p>Running a released artefact on Linux with an expired Hugging Face OAuth token
+exited 3 with "Authentication required: OAuth token has expired" while
+fetching <code>facebook/esm2_t30_150M_UR50D</code> — a <strong>public</strong> model needing no
+credentials. Removing the token made the same machine work, so the stale
+credential was strictly worse than none. A fetch refused for its credentials
+is now retried without them, which is what works for a public repository, and
+says so on standard error. If the repository really is private, the message
+tells you to refresh the token.</p>
+<p>Verified by standing in for the Hub rather than by assertion: a server on
+localhost that refuses any request carrying an <code>Authorization</code> header, with
+<code>HF_ENDPOINT</code> pointed at it, so no network, no real token and no cache are
+involved. Disabling the retry makes that test fail, which was checked. A
+nonsense token will not reproduce the bug — the Hub ignores a malformed one
+and serves public files anyway, as a first attempt at testing this proved.</p>
+<h3 id="fixed-the-caid-checker-rejected-the-clis-own-output">Fixed — the CAID checker rejected the CLI's own output<a class="headerlink" href="#fixed-the-caid-checker-rejected-the-clis-own-output" title="Permanent link">&para;</a></h3>
+<p><code>scripts/validate_caid.py</code> held the binary column to CAID's 0.5 convention.
+Calibration had moved this head's threshold to 0.34 and the CLI writes the
+column at that, so running the project's checker over the project's own <code>caid</code>
+output exited with "the binary column is not the published score thresholded
+at 0.5". Neither side was wrong on its own; they disagreed, which is what a
+second implementation is for. The checker now reads the threshold from
+<code>disorder.metadata.json</code>, or takes it as a third argument, and prints which it
+used.</p>
+<p><strong>A question this leaves open, for whoever submits.</strong> The call we write is the
+head's own operating point. A scorer that derives its own call from 0.5
+instead gets a <em>different</em> one, and on the CAID3 set the 0.5 cut actually
+scores better — MCC 0.7292 against 0.7096 — because that set is nearly twice
+as positive as ours. Which threshold belongs in a submission is a judgment
+about the model, not a formatting detail, and nothing here makes it for you.
+AUROC and AUPRC do not depend on it.</p>
+<h3 id="changed-predict-refuses-a-sequence-containing-">Changed — <code>predict</code> refuses a sequence containing <code>-</code><a class="headerlink" href="#changed-predict-refuses-a-sequence-containing-" title="Permanent link">&para;</a></h3>
+<p><code>-</code> is not a residue in any alphabet, and a FASTA that has one is either
+aligned or is CAID's reference file with its label lines still attached. That
+second case was silent and is the reason for the change: the reference file is
+three lines per record, a FASTA reader strips the label line's digits as an
+old line-numbering convention, and the <code>-</code> characters survive to be appended
+to the sequence — 239 of the 319 CAID3 targets and 61,183 phantom positions.</p>
+<p>No published number came from this. <code>scripts/validate_caid.py</code> refuses a
+prediction whose length or residue column disagrees with the reference, so it
+fails loudly there instead of scoring. The refusal is for anyone scoring their
+own way, who would otherwise get a plausible-looking result. The dashes are
+not stripped for you, because for a genuinely aligned FASTA that would
+renumber every residue after the gap, and position is what a submission is
+joined on.</p>
 <h2 id="v060-rc1-2026-11-16">v0.6.0-rc1 — 2026-11-16<a class="headerlink" href="#v060-rc1-2026-11-16" title="Permanent link">&para;</a></h2>
 <p><strong>A rewrite, not an upgrade.</strong> Everything between <code>v0.5.0-rc1</code> and here
 replaced the Python backend and the React front end with Rust. Most of what
@@ -2142,8 +2329,7 @@ triaging a few hundred candidates.</p>
   run exited 3 fetching ESM-2, which is a public model: because a lapsed token
   was present, the hub refused the request rather than serving it anonymously.
   A new user with no credentials succeeds where the owner with a stale one
-  fails. Retrying anonymously when a public repository rejects a token would
-  fix it and is not yet done.</li>
+  fails. True of this tag; fixed after it, under Unreleased above.</li>
 <li><strong>No signed installers.</strong> Operating systems will warn. The release pipeline
   is wired for Windows Authenticode, Apple notarization and a GPG signature
   over the checksums, and uses whichever credentials are present, but none has
