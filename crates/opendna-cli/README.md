@@ -476,8 +476,10 @@ recorded, and 4 a residue with an incomplete backbone. For `dock`, 5 covers
 every way Vina can report success without answering the question — no poses
 written, poses of another molecule, poses out of order or outside the box — and
 4 covers an unprepared input and a box that holds none of the receptor. For
-`md`, 2 covers a run with no force field named and a timestep the constraints
-do not support; 4 covers a structure with no hydrogens in it; and 5 covers
+`md`, 2 covers a run with no force field named, a timestep the constraints
+do not support, and a cutoff larger than half the periodic box; 4 covers a
+structure with no hydrogens in it, a force field that will not load, and a
+structure the force field cannot parameterise; and 5 covers
 everything OpenMM can report while exiting 0 without having answered the
 question — no report written, a structure with different atoms in it, an
 energy that is not a number, a minimisation that raised the energy, the wrong
@@ -730,34 +732,41 @@ again, clusters them, or feeds one back into a head.
 OpenMM you installed.
 
 ```bash
-opendna md -i prepared.pdb -o run/ \
-  --forcefield amber14-all.xml --forcefield amber14/tip3pfb.xml \
-  --steps 25000 --report-every 5000 --temperature 300 --seed 42
+opendna md -i dipeptide.pdb -o run/ \
+  --forcefield amber14-all.xml \
+  --steps 2000 --report-every 500 --platform Reference --seed 11 \
+  --minimise-iterations 200
 ```
 
 ```text
-prepared.pdb (2614 atoms) through openmm 8.2.0
-Force field: amber14-all.xml + amber14/tip3pfb.xml
-Dynamics: 25000 steps x 2 fs = 50.000 ps at 300 K, constraints hbonds, seed 42
-Running: /usr/bin/python3 /work/run/engine/md.py /work/run/engine/settings.json
-8.2.0 on CUDA: 2614 atoms, 5215 degrees of freedom, 1313 constraints, PME
-Potential energy: 14203.918 kJ/mol as given, -31884.402 after minimisation
+dipeptide.pdb (22 atoms) through openmm 8.6.1
+Force field: amber14-all.xml
+Dynamics: 2000 steps x 2 fs = 4.000 ps at 300 K, constraints hbonds, seed 11
+Running: python.exe run/engine/md.py run/engine/settings.json
+8.6.1 on Reference: 22 atoms, 51 degrees of freedom, 12 constraints, NoCutoff
+Potential energy: -38.305 kJ/mol as given, -38.185 constrained, -38.193 after minimisation
         step        potential          kinetic     T (K)
-        5000      -25012.441        6402.113     295.3
-       10000      -24881.207        6511.880     300.4
-       15000      -24760.115        6498.332     299.8
-       20000      -24799.550        6553.104     302.3
-       25000      -24812.337        6471.219     298.5
-Mean temperature: 299.3 K against a target of 300.0 K
-Furthest any atom moved: 4.118 A (reported, not checked)
+         500           27.560           36.783     173.5
+        1000           11.445           55.291     260.8
+        1500           20.487           56.344     265.8
+        2000           39.070           80.197     378.3
+Mean temperature: 269.6 K against a target of 300.0 K
+Furthest any atom moved: 5.186 A (reported, not checked)
 ```
 
-**That output is an illustration, not a run.** Unlike the docking example
-above, no real OpenMM has produced these numbers: the command, its refusals
-and its checks are exercised in CI against the compiled binary with a
-stand-in interpreter, and the script is written against OpenMM's documented
-API rather than from a run of it. The changelog lists this as a known
-limitation rather than leaving it to be discovered.
+That is a real run against OpenMM 8.6.1, on an alanine dipeptide built and
+minimised with OpenMM directly beforehand -- the preparation this command
+refuses to do. The numbers are small because the system is: twenty-two atoms
+for four picoseconds is a smoke test, not science. What it establishes is
+that the script runs, the report comes back, and the checks read it.
+
+A 232-atom water box through the PME path was run as well, and so was the
+minimisation-only case, the unconstrained 1 fs case, and a repeat of the same
+seed. **The mean temperature here is 269.6 K against a target of 300 K and
+that passed**, which is the thermostat check working as documented rather
+than failing: with 51 degrees of freedom one standard deviation is 59 K, so
+the band is enormous. On a system this small the check cannot say much. It is
+there to catch a thermostat that is not acting at all.
 
 ### The method is a file, not a flag
 
@@ -819,7 +828,7 @@ field, where having none is correct.
 
 The structures the engine wrote are read back and compared with the structure
 sent to it: same atom count, in the file and in the report, and every
-coordinate a finite number. Minimisation must have lowered the potential
+coordinate a finite number. Minimisation must not have raised the potential
 energy. The run must have reported as many samples as were asked for, each
 with finite energies. And the mean temperature must be within ten standard
 deviations of the thermostat's target.
@@ -840,13 +849,46 @@ them further, and in a periodic box a molecule that diffuses across a face
 comes back with coordinates far from where it started while nothing has gone
 wrong.
 
+### Where minimisation is measured from
+
+Minimisation does not begin at the structure in the file. OpenMM moves the
+atoms onto the constraints first, and that move can raise the energy on its
+own — most visibly when the input is already at a minimum, where a bond a hair
+off its constrained length is pulled onto it and nothing is left to recover.
+So the comparison starts where the minimiser does, and the report carries both
+numbers: `as given` and `constrained`.
+
+This is not a refinement thought up in advance. The first real run of this
+command refused a working OpenMM, because it compared the minimised energy
+against the file's energy and a 0.11 kJ/mol rise looked like a minimiser that
+had not run. The example above is that structure, and the three numbers it
+prints are why.
+
+### A cutoff the box cannot hold is refused
+
+A periodic input runs under PME, and OpenMM will not build a system whose
+cutoff is more than half the shortest box edge. OpenDNA reads the `CRYST1`
+record and refuses that combination itself, at exit 2, naming the largest
+cutoff the box allows. Without this the refusal still happens — as a Python
+traceback asking to be reported, which is what a 1.44 nm water box produced
+against the default 1 nm cutoff. Only an orthogonal box is checked; for
+anything else the engine's own refusal is what you get.
+
+Two things the script checks for itself — a force field that will not load,
+and a structure the force field cannot parameterise — come back as exit 4 with
+OpenMM's own diagnosis, not as a request for a bug report. A misspelled force
+field name asked for one before that was separated out.
+
 ### Repeating a run
 
 `--seed` fixes the starting velocities and the integrator's noise, and is
-recorded. It does not make a run repeatable on its own, and the manifest says
-so: OpenMM's results depend on the platform, the thread count and the
-hardware, and on a GPU are not bitwise reproducible even on the same machine.
-This is the one place where a seed buys less than it does for `dock`.
+recorded. On OpenMM's Reference platform, repeating a run with the same seed
+reproduced the final structure byte for byte when this was tested. That is not
+a promise: the same seed on the CPU platform gave a different structure, and
+on a GPU results are not bitwise reproducible even on the same machine.
+OpenMM's results depend on the platform, the thread count and the hardware, so
+compare digests only within one platform. This is the one place where a seed
+buys less than it does for `dock`.
 
 `--platform` demands CPU, CUDA or OpenCL; left unset, OpenMM chooses, and the
 manifest records which it chose rather than which was asked for.

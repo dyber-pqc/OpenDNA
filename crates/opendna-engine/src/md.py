@@ -22,9 +22,16 @@ import openmm
 from openmm import app, unit
 
 
+# What the script exits with when it has refused the request rather than
+# broken. OpenDNA reads this and reports a bad input instead of asking for a
+# bug report: a force field name that does not exist is the user's typo, not a
+# defect. Anything else the script raises leaves Python's own exit of 1.
+REFUSED = 4
+
+
 def fail(reason):
     print(f"ERROR: {reason}", file=sys.stderr)
-    raise SystemExit(1)
+    raise SystemExit(REFUSED)
 
 
 def degrees_of_freedom(system):
@@ -133,6 +140,19 @@ def main():
         simulation = app.Simulation(pdb.topology, system, integrator)
     simulation.context.setPositions(pdb.positions)
 
+    as_given = energies(
+        simulation.context.getState(getEnergy=True), dof
+    )["potential_kj_per_mol"]
+
+    # Minimisation does not start from the structure as it was given. OpenMM
+    # moves the atoms onto the constraints first, and that move can raise the
+    # energy -- most visibly when the input is already at a minimum, where a
+    # bond a hair off its constrained length is pulled to it and nothing is
+    # left to recover. Comparing the minimised energy against `as_given` would
+    # then read a working minimiser as a broken one, which is what a real run
+    # of this script showed. So the comparison starts where the minimiser
+    # does: after the constraints are applied.
+    simulation.context.applyConstraints(integrator.getConstraintTolerance())
     before = energies(
         simulation.context.getState(getEnergy=True), dof
     )["potential_kj_per_mol"]
@@ -180,6 +200,7 @@ def main():
         "constraints": system.getNumConstraints(),
         "nonbonded_method": nonbonded_name,
         "periodic": box is not None,
+        "potential_as_given_kj_per_mol": as_given,
         "potential_before_kj_per_mol": before,
         "potential_after_minimisation_kj_per_mol": after,
         "steps": steps,

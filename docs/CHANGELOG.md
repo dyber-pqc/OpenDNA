@@ -141,13 +141,18 @@ triaging a few hundred candidates.
   is wrong. A structure with no hydrogens is refused with the `pdbfixer`
   command that adds them. What came back is read against what went in — same
   atoms in the report and in the file, finite coordinates, a minimisation that
-  lowered the energy, as many samples as were asked for, and a mean temperature
+  did not raise the energy, as many samples as were asked for, and a mean temperature
   within ten standard deviations of the target, which detects a thermostat that
   is not acting and nothing subtler. **What comes out is a trajectory and some
   energies**: no stability, no affinity, no free energy, and no RMSD, RMSF or
   radius of gyration. `v0.5.x` printed those, sometimes from a heuristic
   fallback when OpenMM was absent, and that fallback is the specific thing this
-  rewrite exists to delete.
+  rewrite exists to delete. A cutoff larger than half the periodic box is
+  refused at exit 2, reading the box out of `CRYST1`, because OpenMM refuses it
+  as a traceback asking to be reported; and the two failures the script
+  diagnoses itself — a force field that will not load, a structure it cannot
+  parameterise — come back as exit 4 with that diagnosis rather than as a bug
+  report.
 - `design` writes sequences for a backbone, running a port of `ProteinMPNN`
   (MIT) in process. The weights are not redistributed:
   `scripts/convert_proteinmpnn.py` converts the published `.pt` once, checking
@@ -239,15 +244,21 @@ triaging a few hundred candidates.
 
 ### Known limitations
 
-- **`md` has never been run against a real OpenMM here.** Its refusals, its
-  checks and the writing-out of the method are exercised in CI against the
-  compiled binary with a stand-in interpreter, and each of the ten checks was
-  confirmed to fail a test when broken on purpose. What has not happened is a
-  run: no energy, temperature or trajectory in this repository came out of
-  OpenMM, and the script is written against OpenMM's documented API rather than
-  from having run it. The first real run may find a name spelled wrong, and the
-  stand-in cannot catch that. This is where `dock` stood one tranche ago, and
-  the Vina run found exactly such a defect.
+- **`md` has been run against OpenMM 8.6.1, and that run found two defects.**
+  It compared the minimised energy against the energy of the file as given,
+  rather than against the constrained structure the minimiser actually starts
+  from, and so refused a working OpenMM over a 0.11 kJ/mol rise on an
+  already-minimised input. And a misspelled force field name came back as exit
+  1 asking for a bug report rather than as a bad input. Both are fixed, and
+  both are the kind of thing a stand-in interpreter cannot find. This is what
+  happened to `dock` one tranche ago, for the same reason.
+- **What `md` has been run on is a smoke test, not validation.** Twenty-two
+  atoms for four picoseconds, and a 232-atom water box for one. Nothing has
+  been compared against a published trajectory, no run is long enough to
+  sample anything, and only the Reference and CPU platforms have been
+  exercised -- CUDA has not run at all. The thermostat check passed at 269.6 K
+  against a 300 K target, which is the documented band working and also a
+  demonstration of how little it can say on a small system.
 - **No signed installers.** Operating systems will warn. The release pipeline
   is wired for Windows Authenticode, Apple notarization and a GPG signature
   over the checksums, and uses whichever credentials are present, but none has

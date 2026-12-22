@@ -83,7 +83,9 @@ force field, a timestep longer than the constraints support is refused rather
 than run, and a structure with no hydrogens is refused with the command that
 adds them. What comes out is a trajectory and some energies — not a
 measurement of stability or affinity, which are analyses that sit on top of
-dynamics and are not here.
+dynamics and are not here. It has been run against OpenMM 8.6.1 here, on
+systems of 22 and 232 atoms, which was enough to find two defects in it and
+nowhere near enough to validate it.
 
 The HTTP API is not built, and antibody work beyond humanness — light chains,
 paired chains, developability — is not either.

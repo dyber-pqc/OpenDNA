@@ -257,7 +257,19 @@ impl Settings {
 /// A run that did not produce a result that can be reported.
 #[derive(Debug, thiserror::Error)]
 pub enum MdError {
-    /// The interpreter exited non-zero.
+    /// The script refused the request: the input or the settings, not a defect.
+    ///
+    /// The script exits 4 for this, and only for the cases it checks itself --
+    /// a force field that will not load, and a structure the force field
+    /// cannot parameterise. Both are the user's to fix, so neither should
+    /// come back asking for a bug report, which is what a real run of a
+    /// misspelled force field name produced before this existed.
+    #[error("openmm refused the request:\n{tail}")]
+    Refused {
+        /// The last of what it said, both streams.
+        tail: String,
+    },
+    /// The interpreter exited non-zero for any other reason.
     #[error("openmm exited {status}:\n{tail}")]
     Failed {
         /// How it exited.
@@ -317,9 +329,14 @@ pub enum MdError {
         value: String,
     },
     /// Minimisation raised the potential energy.
+    ///
+    /// `before` is the energy once the constraints have been applied, not the
+    /// energy of the file as it was given: applying the constraints is the
+    /// minimiser's own first move, and it can raise the energy on its own.
     #[error(
-        "minimisation raised the potential energy from {before} to {after} kJ/mol. A minimiser \
-         that reports a worse structure than it was given has not run"
+        "minimisation raised the potential energy from {before} to {after} kJ/mol, measured from \
+         the constrained structure the minimiser starts at. A minimiser that reports a worse \
+         structure than it was given has not run"
     )]
     EnergyRose {
         /// Before.
@@ -397,7 +414,12 @@ pub struct Simulated {
     pub nonbonded_method: String,
     /// Whether the input carried box vectors.
     pub periodic: bool,
-    /// Potential energy of the structure as given, kJ/mol.
+    /// Potential energy of the structure exactly as the file gave it, kJ/mol.
+    pub potential_as_given_kj_per_mol: f64,
+    /// Potential energy once the constraints are applied, kJ/mol.
+    ///
+    /// This, not [`Self::potential_as_given_kj_per_mol`], is where
+    /// minimisation begins, so this is what it is judged against.
     pub potential_before_kj_per_mol: f64,
     /// Potential energy after minimisation, kJ/mol.
     pub potential_after_minimisation_kj_per_mol: f64,
@@ -463,6 +485,9 @@ pub fn run(
         reason: e.to_string(),
     })?;
 
+    if output.status.code() == Some(4) {
+        return Err(MdError::Refused { tail: tail_of(&output.stderr, &output.stdout) });
+    }
     if !output.status.success() {
         return Err(MdError::Failed {
             status: status_of(output.status),
@@ -497,7 +522,8 @@ pub fn check(out: &Path, before: &Structure, settings: &Settings) -> Result<Simu
             claim: format!("the report at {}", path.display()),
         });
     }
-    finite(reported.potential_before, "the potential energy of the structure as given")?;
+    finite(reported.potential_as_given, "the potential energy of the structure as given")?;
+    finite(reported.potential_before, "the potential energy of the constrained structure")?;
     finite(reported.potential_after, "the potential energy after minimisation")?;
     if reported.potential_after > reported.potential_before {
         return Err(MdError::EnergyRose {
@@ -534,6 +560,7 @@ pub fn check(out: &Path, before: &Structure, settings: &Settings) -> Result<Simu
         constraints: reported.constraints,
         nonbonded_method: reported.nonbonded_method,
         periodic: reported.periodic,
+        potential_as_given_kj_per_mol: reported.potential_as_given,
         potential_before_kj_per_mol: reported.potential_before,
         potential_after_minimisation_kj_per_mol: reported.potential_after,
         frames: reported.frames,
@@ -554,6 +581,7 @@ struct Reported {
     constraints: u64,
     nonbonded_method: String,
     periodic: bool,
+    potential_as_given: f64,
     potential_before: f64,
     potential_after: f64,
     frames: Vec<Frame>,
@@ -618,6 +646,7 @@ impl Reported {
                 .get("periodic")
                 .and_then(serde_json::Value::as_bool)
                 .ok_or_else(|| bad("no boolean field `periodic`".to_string()))?,
+            potential_as_given: number("potential_as_given_kj_per_mol")?,
             potential_before: number("potential_before_kj_per_mol")?,
             potential_after: number("potential_after_minimisation_kj_per_mol")?,
             frames,
@@ -871,7 +900,8 @@ mod tests {
         format!(
             r#"{{"openmm_version": "8.2.0", "platform": "CPU", "atoms": 2,
                "degrees_of_freedom": 6, "constraints": 1, "nonbonded_method": "NoCutoff",
-               "periodic": false, "potential_before_kj_per_mol": 100.0,
+               "periodic": false, "potential_as_given_kj_per_mol": 120.0,
+               "potential_before_kj_per_mol": 100.0,
                "potential_after_minimisation_kj_per_mol": -50.0, "steps": 100,
                "timestep_fs": 2.0, "frames": [{frames}]}}"#
         )

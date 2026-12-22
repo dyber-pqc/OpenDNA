@@ -1151,6 +1151,43 @@ fn silent_interpreter(dir: &Path) -> PathBuf {
     }
 }
 
+/// An interpreter that answers the version probe and then refuses the run.
+///
+/// Exit 4 is the script's own convention for a request it will not carry out,
+/// as opposed to a defect: `OpenDNA` has to read it as a bad input rather
+/// than as something to report.
+fn refusing_interpreter(dir: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let path = dir.join("refusing-python.cmd");
+        std::fs::write(
+            &path,
+            "@echo off\r\n\
+             echo %* | findstr /C:\"import openmm\" >nul && (echo openmm 8.6.1-stand-in & exit /b 0)\r\n\
+             echo ERROR: force field would not load 1>&2\r\n\
+             exit /b 4\r\n",
+        )
+        .unwrap();
+        path
+    }
+
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let path = dir.join("refusing-python.sh");
+        std::fs::write(
+            &path,
+            "#!/bin/sh\n\
+             case \"$*\" in *'import openmm'*) echo 'openmm 8.6.1-stand-in'; exit 0;; esac\n\
+             echo 'ERROR: force field would not load' >&2\n\
+             exit 4\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+}
+
 fn run_md(engine: Option<&Path>, args: &[&str]) -> (i32, String) {
     let nowhere = std::env::temp_dir().join("opendna-no-such-interpreter");
     let python = engine.map_or(nowhere, Path::to_path_buf);
@@ -1262,6 +1299,28 @@ fn dynamics_refuses_in_the_ways_the_contract_promises() {
             }
         }
     }
+
+    // A cutoff the periodic box cannot hold. OpenMM refuses this itself, but
+    // as a traceback asking to be reported; a real run of a 1.44 nm water box
+    // is what put this check in front of the launch.
+    let boxed = base.join("periodic.pdb");
+    std::fs::write(
+        &boxed,
+        format!("CRYST1   14.380   14.380   14.380  90.00  90.00  90.00 P 1           1\n{}", prepared_pdb()),
+    )
+    .unwrap();
+    let (code, said) =
+        run_md(None, &["md", "-i", boxed.to_str().unwrap(), "-o", &out("h"), "-f", "amber14-all.xml"]);
+    check(&mut failures, 2, "a cutoff larger than half the box", code, "shortest box edge", &said);
+
+    // The script's own refusals -- a force field that will not load, a
+    // structure it cannot parameterise -- come back as exit 4, not as a
+    // request for a bug report. A real run of a misspelled force field name
+    // asked for one before this existed.
+    let refusing = refusing_interpreter(&base);
+    let (code, said) =
+        run_md(Some(&refusing), &["md", "-i", &input, "-o", &out("i"), "-f", "not-a-forcefield.xml"]);
+    check(&mut failures, 4, "a force field the engine will not load", code, "refused the request", &said);
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

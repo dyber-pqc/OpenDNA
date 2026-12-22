@@ -661,13 +661,34 @@ legitimately heats, and a check tight enough to notice that would fail honest
 runs; what this catches is a thermostat that never acted, which misses by
 hundreds of kelvin.
 
-**Where this stops being verified.** No OpenMM has run here. The command, its
-refusals and its checks are exercised in CI against the compiled binary with a
-stand-in interpreter, and the script is written against OpenMM's documented
-API — but writing against documentation is what `dock` did before the real
-Vina run, and that run found a flag passthrough that had been broken since
-`fold` was written. Expect the same here. It is in the changelog's known
-limitations rather than left to be discovered.
+**What the real run found.** OpenMM 8.6.1 was installed and the command run
+against it, and the first run refused a working engine. It compared the
+minimised energy against the energy of the structure as the file gave it —
+but OpenMM moves the atoms onto the constraints before minimising, and on an
+input that was already at a minimum that move raised the energy by
+0.11 kJ/mol. A correct minimiser read as a broken one. The baseline is now the
+constrained structure, which is where the minimiser actually starts, and the
+report carries both numbers. The second finding was softer: a misspelled force
+field name came back as exit 1 asking for a bug report. The script already
+diagnosed it cleanly; the Rust side threw the diagnosis away by mapping every
+non-zero exit to the same error. Those two refusals now exit 4 with OpenMM's
+own words. A third change came out of the water box: a cutoff larger than half
+the periodic box is refused at exit 2 rather than reaching OpenMM and
+returning a traceback.
+
+This is the third tranche in a row where running the real engine found
+something the tests could not. `dock` found a flag passthrough broken since
+`fold` was written; this found a check that refused correct work. Writing
+against documentation gets the API right and the behaviour wrong.
+
+**Where this still stops being verified.** Twenty-two atoms for four
+picoseconds, and 232 atoms of water for one. Nothing has been compared against
+a published trajectory, no run is long enough to sample anything, and only the
+Reference and CPU platforms have run — CUDA, which is what anybody would
+actually use, has not. The thermostat check passed at 269.6 K against a 300 K
+target, which is the band working as documented and also a fair demonstration
+that on a small system it cannot say much. All of this is in the changelog's
+known limitations rather than left to be discovered.
 
 Not here: free energy of any kind, which sits on top of this and comes after
 it; replica exchange; barostats, so this runs NVT and a system that should be

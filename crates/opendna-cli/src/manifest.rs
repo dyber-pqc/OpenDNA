@@ -817,6 +817,7 @@ pub fn render_md(run: &MdRun<'_>) -> String {
         "output": {
             "steps": settings.steps,
             "simulated_ps": (settings.steps as f64) * settings.timestep_fs / 1000.0,
+            "potential_as_given_kj_per_mol": simulated.potential_as_given_kj_per_mol,
             "potential_before_kj_per_mol": simulated.potential_before_kj_per_mol,
             "potential_after_minimisation_kj_per_mol": simulated.potential_after_minimisation_kj_per_mol,
             "mean_temperature_k": simulated.mean_temperature_k,
@@ -826,7 +827,9 @@ pub fn render_md(run: &MdRun<'_>) -> String {
         },
         "verification": "the structures the engine wrote were read back and confirmed to hold the \
                          same atoms as the structure sent to it, with every coordinate a finite \
-                         number; minimisation was confirmed to have lowered the potential energy; \
+                         number; minimisation was confirmed not to have raised the potential \
+                         energy, measured from the constrained structure the minimiser starts at \
+                         rather than from the file as given; \
                          the run was confirmed to have reported as many samples as were asked for, \
                          each with finite energies; and the mean temperature was confirmed to be \
                          within ten standard deviations of the thermostat's target, which detects \
@@ -846,10 +849,13 @@ pub fn render_md(run: &MdRun<'_>) -> String {
              first part heating.",
             "The trajectory file is passed through unchecked. The checks above read the final \
              structure and the per-sample report; nothing reads every frame's coordinates.",
-            "Repeating this run will not reproduce it bit for bit. The seed fixes the starting \
-             velocities and the integrator's noise, but OpenMM's results depend on the platform, \
-             the thread count and the hardware, and on GPU platforms are not bitwise reproducible \
-             even on the same machine.",
+            "Repeating this run is not promised to reproduce it bit for bit. The seed fixes the \
+             starting velocities and the integrator's noise, and on OpenMM's Reference platform a \
+             repeat of the same seed did reproduce the final structure byte for byte when this \
+             was tested -- but OpenMM's results depend on the platform, the thread count and the \
+             hardware. The same seed on the CPU platform gave a different structure, and GPU \
+             platforms are not bitwise reproducible even on the same machine. Compare digests \
+             only within one platform.",
         ],
     });
     format!("{}\n", serde_json::to_string_pretty(&doc).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}")))

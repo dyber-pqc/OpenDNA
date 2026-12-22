@@ -75,6 +75,45 @@ pub struct Request {
 /// the installation's; an unreadable or unprepared structure is the input's; a
 /// request that cannot mean what it says is a usage error; and anything the
 /// run reported while exiting cleanly is a check that ran and did not hold.
+/// Refuses a cutoff the periodic box cannot hold.
+///
+/// A periodic input is run under PME, and OpenMM will not build a context
+/// whose cutoff is more than half the shortest box edge. Without this it
+/// still refuses -- but as a Python traceback asking to be reported, which a
+/// real run of a 1.44 nm water box showed. The box is read here straight out
+/// of the `CRYST1` record rather than through the structure, which does not
+/// carry one. Only an orthogonal box is checked: for anything else the
+/// engine's own refusal is what the user gets.
+fn box_allows_cutoff(bytes: &[u8], cutoff_nm: f64) -> Result<(), Failure> {
+    let text = String::from_utf8_lossy(bytes);
+    let Some(line) = text.lines().find(|l| l.starts_with("CRYST1")) else { return Ok(()) };
+    if line.len() < 54 {
+        return Ok(());
+    }
+    let number = |from: usize, to: usize| line.get(from..to)?.trim().parse::<f64>().ok();
+    let (Some(a), Some(b), Some(c)) = (number(6, 15), number(15, 24), number(24, 33)) else {
+        return Ok(());
+    };
+    let angles = [number(33, 40), number(40, 47), number(47, 54)];
+    if !angles.iter().all(|angle| angle.is_some_and(|value| (value - 90.0).abs() < 0.001)) {
+        return Ok(());
+    }
+    let shortest_nm = a.min(b).min(c) / 10.0;
+    if cutoff_nm * 2.0 > shortest_nm {
+        return Err(Failure {
+            fault: Fault::Usage,
+            error: anyhow!(
+                "the input is periodic with a shortest box edge of {shortest_nm:.3} nm, and a \
+                 non-bonded cutoff of {cutoff_nm} nm is more than half of it. OpenMM will not \
+                 build that system. Pass --cutoff below {:.3}, or solvate the structure in a \
+                 larger box",
+                shortest_nm / 2.0
+            ),
+        });
+    }
+    Ok(())
+}
+
 pub fn run(args: &Request) -> Result<(), Failure> {
     let (structure, bytes) = read_structure(&args.input)?;
     let atoms = count_atoms(&structure);
@@ -82,6 +121,7 @@ pub fn run(args: &Request) -> Result<(), Failure> {
 
     let settings = settings(args);
     settings.validate().map_err(|e| Failure { fault: Fault::Usage, error: anyhow!(e) })?;
+    box_allows_cutoff(&bytes, args.cutoff)?;
 
     let engine = opendna_engine::discover(md::requirement())
         .context(
@@ -279,6 +319,7 @@ fn verify(path: &Path) -> Result<()> {
 /// run that was asked for. Those are checks that ran and did not hold: exit 5.
 fn fault_for(error: &MdError) -> Fault {
     match error {
+        MdError::Refused { .. } => Fault::Input,
         MdError::Failed { .. } | MdError::Io { .. } => Fault::Unexpected,
         MdError::NoReport { .. }
         | MdError::Report { .. }
@@ -305,8 +346,10 @@ fn report(simulated: &Simulated, written: &[PathBuf], work: &Workspace, args: &R
     );
     let _ = writeln!(
         out,
-        "Potential energy: {:.3} kJ/mol as given, {:.3} after minimisation",
-        simulated.potential_before_kj_per_mol, simulated.potential_after_minimisation_kj_per_mol
+        "Potential energy: {:.3} kJ/mol as given, {:.3} constrained, {:.3} after minimisation",
+        simulated.potential_as_given_kj_per_mol,
+        simulated.potential_before_kj_per_mol,
+        simulated.potential_after_minimisation_kj_per_mol
     );
 
     if !simulated.frames.is_empty() {
