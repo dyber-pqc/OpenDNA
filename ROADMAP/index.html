@@ -1338,8 +1338,69 @@ correcting it.</p>
 <p>The weights are not redistributed here. <code>v_48_020.pt</code> comes from the reference
 repository, and both scripts check its SHA-256 rather than trusting a file that
 happens to be in the right place.</p>
-<p><strong>6. Docking, integrated.</strong> AutoDock Vina through the adapter. A scoring
+<p><strong>6. Docking, integrated. Done.</strong> AutoDock Vina through the adapter. A scoring
 function and a conformational search written here would be a worse Vina.</p>
+<p><code>opendna dock</code> takes a prepared receptor and a prepared ligand, a search box,
+and runs Vina. <code>opendna_engine::dock</code> builds the command line, and
+<code>opendna_engine::pdbqt</code> reads the format on both sides of it — enough of PDBQT
+to compare an output with an input, and no more, because OpenDNA cannot write
+one and will not make one.</p>
+<p>Two things are deliberately refused rather than defaulted, and both are
+refusals of a scientific claim rather than of a syntax.</p>
+<p><strong>Preparation.</strong> PDBQT is PDB plus a partial charge and an AutoDock type per
+atom. Producing those is a published procedure with real chemistry in it, so
+the inputs come from <code>prepare_receptor</code> (ADFR) and Meeko's
+<code>mk_prepare_ligand.py</code>, and a file that was not prepared is refused with the
+name of the tool that prepares it. A PDB parses — the coordinates are in the
+same columns — and is still not a prepared ligand, so the check is the TORSDOF
+record Vina itself requires rather than the file extension.</p>
+<p><strong>The box.</strong> It decides which pocket is being asked about. With none given the
+command exits 2 and says why; <code>--box-from</code> will compute one from the atoms of a
+file, which is arithmetic on coordinates and not a pocket-finder. A box holding
+none of the receptor's atoms is refused before the engine starts, with the
+box's extent and the receptor's printed one above the other, because that is a
+run which otherwise completes and scores the ligand against empty space.</p>
+<p>What the output checks are for is a class of failure folding does not have.
+Vina exits 0 when its search finds no pose, printing a warning to standard
+error and writing nothing; and because the output name defaults to the
+ligand's, a stale file from an earlier run has the right name and the wrong
+contents. So every pose is read back and compared with the ligand atom for atom
+by AutoDock type — not by atom count, which does not separate two molecules of
+the same size — its centre is confirmed to be inside the box, the poses are
+confirmed to be in the order Vina writes them, and there must be no more of
+them than were asked for. Each of those was falsified by breaking it on purpose
+and watching the test that holds it fail. The seed is passed explicitly on
+every run and recorded, because Vina's own default of 0 means "choose one" and
+a run without a recorded seed cannot be repeated.</p>
+<p>The command line is built from the option table in Vina's own
+<code>src/main/main.cpp</code>, which is where the <code>--center_x=-12.4</code> spelling comes from:
+Vina parses with Boost's <code>program_options</code>, which reads a bare negative number
+after a flag as another flag, and binding-site centres are routinely negative.</p>
+<p><strong>What has been verified, and where it stops.</strong> Against AutoDock Vina v1.2.7
+on one Windows workstation, using the 1IEP example from Vina's own repository:
+the run reaches −13.201 kcal/mol where upstream's committed solution for that
+system reads −13.234, the same seed gives a byte-identical output file twice
+and another seed does not, <code>--box-from</code> the crystal ligand reproduces the
+centre of the box the tutorial publishes for it, upstream's own solution file
+parses to the affinities it states, a real output file of a different real
+ligand is refused as stale, an unprepared file is refused by name, and a flag
+Vina does not know reaches Vina and comes back as exit 1 carrying its message.
+A pose whose furthest atom reached 0.1 Å past a face appeared on the first
+<code>--box-from</code> run, which is the case the <code>outside</code> column reports rather than
+refuses.</p>
+<p>That real run also found a bug this code inherited from <code>fold</code>:
+<code>--engine-arg --cpu</code> exited 2 with OpenDNA's own usage, because clap refuses a
+value beginning with a dash unless told otherwise, and every flag worth passing
+to an engine begins with one. <code>fold</code> had the same defect from the start,
+documented example included.</p>
+<p>What the real engine has not exercised is its own empty result: Vina exiting 0
+having found no pose. A 2 Å box does not provoke it — Vina docks into it and
+reports an affinity — so that path is covered by the stand-in alone, modelled
+on the warning in <code>src/lib/vina.cpp</code>. One machine, one version, one receptor.</p>
+<p>Not here: <code>ad4</code> scoring, which needs affinity maps <code>autogrid4</code> computes first
+from a grid parameter file and is a second integration rather than another
+value for a flag; flexible side chains, which change what a pose is and what
+checking one means; and <code>--batch</code>, which docks a directory of ligands.</p>
 <p><strong>7. Molecular dynamics, integrated.</strong> OpenMM through the adapter, which means
 a Python dependency returning to the project — as a declared, optional engine
 rather than as the backend the rewrite deleted. Free-energy calculation sits on
