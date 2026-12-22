@@ -903,19 +903,33 @@ feature.</p>
   holding a key file. <a href="../SIGNING/">SIGNING.md</a> says what each one buys and what
   secret it goes in. The checksum signature needs no certificate at all and is
   waiting only on a key being generated.</li>
-<li><strong>Agree across platforms.</strong> Every number in the documentation comes from one
-  Windows workstation. CI builds and tests on three operating systems, but
-  nothing has checked that they produce the same values. <code>opendna selftest</code>
-  is the tool for this; it needs running on the other two.</li>
-<li><strong>Load the embedding model concurrently. Done.</strong> <code>download_file</code> took a lock
+<li><strong>Agree across platforms. Linux done, macOS not.</strong> Every number in the
+  documentation was produced on one Windows workstation. The released Linux
+  command-line archive from <code>v0.6.0-rc1</code> has now been downloaded, checked
+  against the published <code>SHA256SUMS</code>, unpacked under Linux (WSL2, Ubuntu
+  24.04) and run: <code>opendna models</code> verifies all four heads to the same
+  digests, and <code>opendna selftest</code> reports 18 passed, 0 failed, 0 not checked
+  -- every invariant and all nine pinned values within tolerance, from a
+  CI-built Linux binary.</li>
+</ul>
+<p>That is the first time any released artefact of this project has been run
+  anywhere. It leaves two things open. macOS has not been tried, and the
+  Linux run shares this machine's CPU, so it tests the operating system, the
+  libc and the shipped binary rather than different hardware.</p>
+<p>It also turned up a failure worth fixing before anyone else meets it: the
+  first attempt exited 3 because a Hugging Face token was present and
+  expired. ESM-2 is a <em>public</em> model, so a user with no token at all fetches
+  it fine; a user whose token has lapsed cannot. Supplying a credential that
+  is refused is currently worse than supplying none, and retrying anonymously
+  when a public repository rejects a stale token would fix it.
+- <strong>Load the embedding model concurrently. Done.</strong> <code>download_file</code> took a lock
   and wrote inside the Hugging Face cache even for a file already in it, and on
   Windows a second process doing that at the same time was refused the weights
   outright. <code>weights::fetch</code> now resolves a cached repository itself and reads
   the blobs, which is what the staged path always did and is safe for any
   number of processes. Measured: three concurrent runs through the cache all
   succeed and produce byte-identical output; the two inference tests no longer
-  take a mutex, and their running in parallel is the regression test.</li>
-</ul>
+  take a mutex, and their running in parallel is the regression test.</p>
 <p>What is still single-writer is the <em>first</em> download, before anything has
   cached the model. That is one run on a fresh machine, not a property of
   normal use, and the error says that narrower thing rather than sending people
@@ -964,22 +978,35 @@ feature.</p>
 <li><strong>A CAID entry rather than a reimplementation.</strong> The 0.941 on CAID3
   Disorder-PDB was produced by running the published protocol against the
   reference file, independently recomputed in numpy, and is not an official
-  entry. The CAID4 deadline needs checking.</li>
-<li><strong>Out-of-domain detection.</strong> The disorder head's confidence predicts error,
+  entry.</li>
+</ul>
+<p><strong>CAID4 has closed.</strong> The organizers' own timeline gives a challenge start
+  of 1 March 2026, a submission deadline of 30 June 2026 (already extended
+  once, from 30 May), preliminary results on 1 December 2026 alongside CASP17,
+  and publication on 1 July 2027. That deadline passed before this command
+  line existed, so the next opportunity is CAID5, which has no announced
+  dates.</p>
+<p>Worth knowing before then: CAID wants a <em>container</em>, CPU-only, that reads a
+  FASTA of many sequences and writes one file per protein as
+  <code>index residue score binary</code>. OpenDNA already builds a container image in CI
+  and <code>predict</code> already has a <code>caid</code> output format, so the distance from here
+  to a submittable entry is small -- registration, an email to
+  <code>caid@idpcentral.org</code>, and a run against the reference set. What it is not
+  is something that can be done retroactively for round 4.
+- <strong>Out-of-domain detection.</strong> The disorder head's confidence predicts error,
   which is not the same thing: a sequence from a family it never saw can still
   produce a confident wrong answer. The one proxy tried here — whether a
   residue's 5-mer appeared in training — carried no information at all, and
-  that rejection is recorded so it is not retried blindly.</li>
-<li><strong>Intervals that vary with the input.</strong> Split conformal gives a constant
+  that rejection is recorded so it is not retried blindly.
+- <strong>Intervals that vary with the input.</strong> Split conformal gives a constant
   half-width, so a regressor's interval is wider than it needs to be where the
   head is reliable and narrower where it is not. The conditional coverage on
   each card shows where. A normalised or locally adaptive variant would fix
-  the shape; it also needs more held-out data than some of these splits have.</li>
-<li><strong>Honest coverage for accessibility.</strong> Its intervals undercover at every
+  the shape; it also needs more held-out data than some of these splits have.
+- <strong>Honest coverage for accessibility.</strong> Its intervals undercover at every
   level, because clustering the splits by sequence identity breaks the
   exchangeability conformal assumes. Clustering is the right way to build the
-  splits, so the fix is a method that does not need the assumption.</li>
-</ul>
+  splits, so the fix is a method that does not need the assumption.</p>
 <h3 id="operations">Operations<a class="headerlink" href="#operations" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Run the pipelines against their engines.</strong> The Nextflow and Snakemake
