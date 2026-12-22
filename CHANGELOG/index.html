@@ -534,15 +534,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#v060-rc1-unreleased" class="md-nav__link">
+  <a href="#v060-rc1-2026-11-16" class="md-nav__link">
     <span class="md-ellipsis">
       
-        v0.6.0-rc1 — unreleased
+        v0.6.0-rc1 — 2026-11-16
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="v0.6.0-rc1 — unreleased">
+    <nav class="md-nav" aria-label="v0.6.0-rc1 — 2026-11-16">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1203,15 +1203,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#v060-rc1-unreleased" class="md-nav__link">
+  <a href="#v060-rc1-2026-11-16" class="md-nav__link">
     <span class="md-ellipsis">
       
-        v0.6.0-rc1 — unreleased
+        v0.6.0-rc1 — 2026-11-16
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="v0.6.0-rc1 — unreleased">
+    <nav class="md-nav" aria-label="v0.6.0-rc1 — 2026-11-16">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1864,7 +1864,7 @@ first and known limitations are stated rather than left to be discovered.</p>
 pre-1.0: the command-line interface, the file formats and the head metadata
 schema may still change between minor versions, and when they do it will be
 said here.</p>
-<h2 id="v060-rc1-unreleased">v0.6.0-rc1 — unreleased<a class="headerlink" href="#v060-rc1-unreleased" title="Permanent link">&para;</a></h2>
+<h2 id="v060-rc1-2026-11-16">v0.6.0-rc1 — 2026-11-16<a class="headerlink" href="#v060-rc1-2026-11-16" title="Permanent link">&para;</a></h2>
 <p><strong>A rewrite, not an upgrade.</strong> Everything between <code>v0.5.0-rc1</code> and here
 replaced the Python backend and the React front end with Rust. Most of what
 <code>v0.5.x</code> advertised no longer exists. Read the removals before upgrading.</p>
@@ -2010,7 +2010,8 @@ triaging a few hundred candidates.</p>
   is wrong. A structure with no hydrogens is refused with the <code>pdbfixer</code>
   command that adds them. What came back is read against what went in — same
   atoms in the report and in the file, finite coordinates, a minimisation that
-  did not raise the energy, as many samples as were asked for, and a mean temperature
+  did not raise the energy, as many samples as were asked for, a trajectory
+  whose every frame holds the atoms that were sent as finite numbers, and a mean temperature
   within ten standard deviations of the target, which detects a thermostat that
   is not acting and nothing subtler. <strong>What comes out is a trajectory and some
   energies</strong>: no stability, no affinity, no free energy, and no RMSD, RMSF or
