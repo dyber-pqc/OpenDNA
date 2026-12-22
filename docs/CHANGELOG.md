@@ -260,6 +260,21 @@ triaging a few hundred candidates.
   exercised -- CUDA has not run at all. The thermostat check passed at 269.6 K
   against a 300 K target, which is the documented band working and also a
   demonstration of how little it can say on a small system.
+- **The artefacts have now been run, on Linux only.** The released
+  `x86_64-unknown-linux-gnu` archive was downloaded, verified against the
+  published `SHA256SUMS`, unpacked under Linux and run: all four heads verify
+  to the same digests and `opendna selftest` reports 18 passed, 0 failed, 0
+  not checked, every pinned value within tolerance. That is the first run of
+  any released artefact of this project. The `.dmg`, `.AppImage`, `.deb`,
+  `.rpm` and the Windows installers have still never been opened, macOS has
+  not been tried, and the Linux run shared this machine's CPU, so it tests the
+  operating system and the shipped binary rather than different hardware.
+- **An expired Hugging Face token is worse than no token.** The first Linux
+  run exited 3 fetching ESM-2, which is a public model: because a lapsed token
+  was present, the hub refused the request rather than serving it anonymously.
+  A new user with no credentials succeeds where the owner with a stale one
+  fails. Retrying anonymously when a public repository rejects a token would
+  fix it and is not yet done.
 - **No signed installers.** Operating systems will warn. The release pipeline
   is wired for Windows Authenticode, Apple notarization and a GPG signature
   over the checksums, and uses whichever credentials are present, but none has

@@ -53,10 +53,26 @@ feature.
   holding a key file. [SIGNING.md](SIGNING.md) says what each one buys and what
   secret it goes in. The checksum signature needs no certificate at all and is
   waiting only on a key being generated.
-- **Agree across platforms.** Every number in the documentation comes from one
-  Windows workstation. CI builds and tests on three operating systems, but
-  nothing has checked that they produce the same values. `opendna selftest`
-  is the tool for this; it needs running on the other two.
+- **Agree across platforms. Linux done, macOS not.** Every number in the
+  documentation was produced on one Windows workstation. The released Linux
+  command-line archive from `v0.6.0-rc1` has now been downloaded, checked
+  against the published `SHA256SUMS`, unpacked under Linux (WSL2, Ubuntu
+  24.04) and run: `opendna models` verifies all four heads to the same
+  digests, and `opendna selftest` reports 18 passed, 0 failed, 0 not checked
+  -- every invariant and all nine pinned values within tolerance, from a
+  CI-built Linux binary.
+
+  That is the first time any released artefact of this project has been run
+  anywhere. It leaves two things open. macOS has not been tried, and the
+  Linux run shares this machine's CPU, so it tests the operating system, the
+  libc and the shipped binary rather than different hardware.
+
+  It also turned up a failure worth fixing before anyone else meets it: the
+  first attempt exited 3 because a Hugging Face token was present and
+  expired. ESM-2 is a *public* model, so a user with no token at all fetches
+  it fine; a user whose token has lapsed cannot. Supplying a credential that
+  is refused is currently worse than supplying none, and retrying anonymously
+  when a public repository rejects a stale token would fix it.
 - **Load the embedding model concurrently. Done.** `download_file` took a lock
   and wrote inside the Hugging Face cache even for a file already in it, and on
   Windows a second process doing that at the same time was refused the weights
@@ -121,7 +137,22 @@ Ordered by how much it would change what somebody can conclude from a result.
 - **A CAID entry rather than a reimplementation.** The 0.941 on CAID3
   Disorder-PDB was produced by running the published protocol against the
   reference file, independently recomputed in numpy, and is not an official
-  entry. The CAID4 deadline needs checking.
+  entry.
+
+  **CAID4 has closed.** The organizers' own timeline gives a challenge start
+  of 1 March 2026, a submission deadline of 30 June 2026 (already extended
+  once, from 30 May), preliminary results on 1 December 2026 alongside CASP17,
+  and publication on 1 July 2027. That deadline passed before this command
+  line existed, so the next opportunity is CAID5, which has no announced
+  dates.
+
+  Worth knowing before then: CAID wants a *container*, CPU-only, that reads a
+  FASTA of many sequences and writes one file per protein as
+  `index residue score binary`. OpenDNA already builds a container image in CI
+  and `predict` already has a `caid` output format, so the distance from here
+  to a submittable entry is small -- registration, an email to
+  `caid@idpcentral.org`, and a run against the reference set. What it is not
+  is something that can be done retroactively for round 4.
 - **Out-of-domain detection.** The disorder head's confidence predicts error,
   which is not the same thing: a sequence from a family it never saw can still
   produce a confident wrong answer. The one proxy tried here — whether a

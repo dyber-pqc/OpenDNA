@@ -429,10 +429,20 @@ this as the likely cause.
 Stated plainly, because a validation document that lists only successes is
 marketing.
 
-- **One machine.** Every number here comes from a single Windows workstation
-  with an RTX 2000 Ada. CI builds on three operating systems, but the
-  measurements above were not repeated on them. Cross-platform numerical
-  agreement is untested.
+- **One machine, now two operating systems.** Every number here was produced
+  on a single Windows workstation with an RTX 2000 Ada. The released
+  `x86_64-unknown-linux-gnu` artefact of `v0.6.0-rc1` -- checksum verified
+  against the published `SHA256SUMS` -- has since been unpacked and run under
+  Linux (WSL2, Ubuntu 24.04) against the same weights, and `opendna selftest`
+  there reports **18 passed, 0 failed, 0 not checked**: every invariant and
+  all nine pinned values, inside their tolerances, from a binary built by CI
+  on Linux rather than the one built here.
+
+  What that settles is the operating system, the libc, the Linux build of the
+  binary and the released artefact itself. What it does not settle is
+  hardware: WSL2 runs on this same CPU, so a different processor could still
+  disagree, and macOS has not been run at all. It also shows agreement
+  *within tolerance*, not bit-identity.
 - **No GPU other than one.** The finding that batching costs time on a GPU is
   from that one card. Another may behave differently, which is why
   `--batch-tokens` is a flag.
@@ -442,7 +452,9 @@ marketing.
   then none at all. If you benchmark, interleave the settings and report the
   spread.
 - **Tolerances in the self-test are a judgement**, set on one machine, not a
-  measured bound on acceptable variation.
+  measured bound on acceptable variation. The Linux run above passed inside
+  them, which is evidence they are not too tight and no evidence at all that
+  they are tight enough.
 - **No clinical or diagnostic validation of any kind.** These are research
   tools. The stability head in particular is a ranking signal at ~0.44
   Spearman out of domain.
