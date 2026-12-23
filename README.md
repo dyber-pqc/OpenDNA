@@ -58,16 +58,29 @@ Python and React program, which no longer exists — do not install them.
 Predictions need the trained heads, which are not bundled:
 
 ```bash
+hf auth login                 # once; the three gated heads need it
 hf download dyber-pqc/opendna-disorder --local-dir models
 export OPENDNA_MODELS=$PWD/models
 ```
 
-> **Not yet, as of this tag.** That download does not work: the weights have
-> not been made public, so the command above fails and nothing can predict. It
-> is the first item in [the roadmap](docs/ROADMAP.md). Until it is done, the
-> only way to get heads is to build them yourself from `datasets/` and
-> `training/`, and the only thing the installers do is view structures. Said
-> here rather than left for you to discover.
+`disorder`, `burial` and `stability` are **gated**: the first download asks you
+to accept the [model licence](LICENSE-MODELS.md), and acceptance is granted
+automatically — there is nobody to wait for. The gate is there because the
+licence reserves redistribution and network serving, and what that restriction
+actually rests on is the agreement somebody accepted, not the licence file
+sitting beside the weights. Without a login those three fail with
+`GatedRepoError`, which is the gate working rather than a fault.
+
+`solubility` is not gated and downloads anonymously. It is CC BY-SA 2.1 JP,
+which grants redistribution outright, so gating a file anyone may then pass on
+would be friction protecting nothing — and its share-alike obligation travels
+with it.
+
+Check what you got against what this repository says it should be:
+
+```bash
+opendna --models models models        # verifies each file against its metadata
+```
 
 Check that this machine reproduces the numbers the heads were published with:
 

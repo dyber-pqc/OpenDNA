@@ -24,20 +24,26 @@ release candidate rather than a release is below.
 In order. Each is a thing that is currently unknown or unfinished, not a
 feature.
 
-- **Publish the model weights.** First, because without them none of the rest
-  of this product does anything. The README quickstart tells a new user to run
-  `hf download dyber-pqc/opendna-disorder`, and that repository does not answer
-  an anonymous request; the `dyber-pqc` account lists no `opendna-*` model or
-  dataset publicly. So the installers below can be downloaded today and cannot
-  produce a single prediction, and the desktop application reduces to a
-  structure viewer. `scripts/publish_hf.py` is the tool for it: `--upload`,
-  then `--public`, which asks for confirmation because it cannot be undone for
-  anything already fetched. Until it is done, every accuracy figure in this
-  repository describes weights nobody else can obtain.
+- ~~**Publish the model weights.**~~ **Done, 23 December 2026.** All four heads
+  are on Hugging Face under `dyber-pqc`, uploaded with `scripts/publish_hf.py`
+  and verified afterwards: each weight file's SHA-256 as the Hub stores it
+  matches the digest in its own metadata. `disorder`, `burial` and `stability`
+  are gated with automatic approval, so obtaining them records an acceptance of
+  the model licence — which is what the licence's redistribution term actually
+  rests on. `solubility` is ungated, because CC BY-SA 2.1 JP grants
+  redistribution outright. Checked from outside: an anonymous download of
+  `solubility` succeeds and one of `disorder` fails with `GatedRepoError`,
+  which is the gate working.
 
-  The four `.safetensors` files are also gitignored, so they exist in exactly
-  one place: a working copy. Publishing them is the backup as well as the
-  release.
+  Every accuracy figure in this repository now describes weights somebody else
+  can obtain, and the four `.safetensors` files — which are gitignored and
+  existed in exactly one working copy — have a second home.
+
+  The dataset card repositories were briefly gated too, by a bug in the
+  publishing script that applied the model-licence gate by task name without
+  checking it was a model. They hold a card and a manifest describing data
+  derived from public sources and carry no such restriction; the gate is off
+  again and the script now asks what kind of repository it is looking at.
 
 - **Install and run the artefacts, not just build them.** The release workflow
   has run. The `v0.6.0-rc1` tag built eleven assets on 2026-11-16 — desktop

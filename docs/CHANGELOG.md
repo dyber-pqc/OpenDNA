@@ -34,6 +34,30 @@ and the 600 MB embedding model would have to be inside it. See
 fourth column uses the head's calibrated threshold of 0.34 while their
 three-column path would derive a call at 0.5, so the two disagree on purpose.
 
+### Added — the weights are published
+
+All four heads are on Hugging Face under `dyber-pqc` as of 23 December 2026,
+so the README's quick start works for somebody who is not us. Each weight
+file's SHA-256 as the Hub stores it was checked against the digest in its own
+metadata before the repositories were opened.
+
+`disorder`, `burial` and `stability` are gated with automatic approval:
+obtaining them records an acceptance of the model licence, which is what that
+licence's redistribution term rests on, and approval waits for nobody.
+`solubility` is ungated — CC BY-SA 2.1 JP grants redistribution outright, so
+gating it would protect nothing, and its share-alike obligation now travels
+with the file. Verified from outside with no credentials: `solubility`
+downloads, `disorder` refuses with `GatedRepoError`.
+
+One fault showed up in the opening itself: `scripts/publish_hf.py` applied the
+model-licence gate by task name without checking the repository was a model, so
+three dataset card repositories were gated too. Those hold a card and a
+manifest describing data derived from public sources and carry no such
+restriction — gating them was friction that protected nothing while implying a
+term that does not apply. The gate is off them again and the script now asks
+what kind of repository it is looking at. The other fault that using it turned
+up is below, under the repository that did not exist yet.
+
 ### Added — the CAID submission container
 
 `caid/Dockerfile` and `caid/entrypoint.sh` implement the interface CAID's

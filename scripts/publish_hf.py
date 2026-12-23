@@ -209,7 +209,7 @@ def main() -> int:
         print("opendna-solubility carries CC BY-SA 2.1 JP, so its share-alike obligation")
         print("starts travelling with the weights from this point.")
         print()
-        print(f"Gated, so acceptance is recorded: {', '.join(sorted(GATED))}.")
+        print(f"Gated, so acceptance is recorded: the {', '.join(sorted(GATED))} models.")
         print("Those carry the OpenDNA Community Model Licence, which reserves")
         print("redistribution. Whether a trained weight file attracts copyright at all is")
         print("unsettled, so what the restriction actually rests on is the agreement")
@@ -223,14 +223,21 @@ def main() -> int:
             repo = f"{ORG}/opendna-{task}"
             repo_type = "dataset" if kind == "dataset" else "model"
             settings: dict[str, object] = {"private": False}
-            if task in GATED:
+            # Models only. The dataset repositories hold a card and a manifest
+            # describing data derived from public sources, not weights under
+            # the Community Model Licence, so there is no acceptance to
+            # record -- gating them was friction that protected nothing and
+            # implied a restriction that does not apply to them. The first
+            # run of this script gated three of them before that was noticed.
+            if kind == "model" and task in GATED:
                 # `auto` grants on acceptance rather than queueing a decision:
                 # the point is to record who agreed, not to vet them. Anything
                 # that made a researcher wait would be a worse product for no
                 # extra protection.
                 settings["gated"] = "auto"
             api.update_repo_settings(repo_id=repo, repo_type=repo_type, **settings)
-            print(f"  public{' (gated)' if task in GATED else ''}: {repo}")
+            gated = kind == "model" and task in GATED
+            print(f"  public{' (gated)' if gated else ''}: {repo}")
 
     return 0
 
