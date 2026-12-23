@@ -147,9 +147,19 @@ not, and 123 proteins behind a large row count sits between them.
 ### Added — a solubility benchmark harness, and the reason there is no figure yet
 
 `scripts/bench_solubility.py` scores the head against the DeepSol independent
-test set, with its own self-test and four exercised refusal paths. The data is
-fetched and verified; the scoring run was still going when this was written, so
-**no figure is reported yet.**
+test set, with its own self-test and four exercised refusal paths.
+
+**The result: AUROC 0.5854 over 1,980 sequences, where a coin flip scores
+0.500.** Accuracy 0.5626 and MCC +0.1256 at a 50% cut, against the 0.77 and
+0.55 DeepSol's abstract reports. The comparison is not like for like — eSOL
+cell-free percentages against binary recombinant expression — and that mismatch
+is stated with every number the script prints. But the only claim the
+comparison could ever support is that the head ranks proteins by a related
+property, and 0.58 is weak for that.
+
+The run also showed the head emitting percentages from −21.7 to 116.6. A
+percentage outside 0 to 100 has no meaning; nothing clamps the output to its
+own units. That is a defect independent of the benchmark.
 
 Finding this data was most of the work. Of the three candidate sources, PEER's
 S3 bucket now answers `NoSuchBucket` and SoluProt's archives answer 404 — both

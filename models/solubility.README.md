@@ -67,7 +67,25 @@ Train 2,501 proteins from 2,144 groups; validation 313 from 284; test 313 from 2
 
 ### Against published benchmarks
 
-None. The external benchmarks for this task come from sources whose terms do not permit redistribution, or from services that have been retired, so there is no set this head can be scored on alongside other published methods. The figures above are therefore not evidence of where it stands relative to the field — only of how it does on data drawn the way its training data was drawn.
+**DeepSol independent test set** — 1,980 of 1,999 sequences scored, 993 soluble and 987 insoluble.
+
+| Metric | This head | DeepSol (abstract) |
+|---|---:|---:|
+| AUROC | **0.5854** | not reported there |
+| AUPRC | 0.5760 | — |
+| Accuracy at a 50% cut | 0.5626 | 0.77 |
+| MCC at a 50% cut | +0.1256 | 0.55 |
+| Accuracy at the best cut | 0.5697 | — |
+
+A coin flip scores AUROC 0.500 and AUPRC 0.5015 on this balance. The best-cut row is an upper bound rather than a result: that threshold was chosen with knowledge of the labels.
+
+**This is not a like-for-like comparison, and the mismatch is not a get-out.** This head predicts a continuous eSOL percentage measured in an *E. coli* cell-free system; DeepSol's labels are binary soluble-or-not for recombinant expression. Different experiment, different system, different readout. A head could score 0.58 here and still be sound on its own task. But the only claim this comparison was ever able to support is the weaker one — that the head ranks proteins by a *related* property — and 0.58 is weak for that too.
+
+19 sequences could not be scored at all, being longer than the embedding model's 1024-residue limit: 12 insoluble and 7 soluble, so the exclusion barely shifts the balance. DeepSol scored the whole set; this head cannot.
+
+**Separately, the head emits values outside its own units.** Predictions on this set span −21.7 to 116.6. A solubility percentage below zero or above one hundred has no meaning, and nothing clamps the regression output to the range its units define.
+
+Reproduce with `scripts/bench_solubility.py score`. Nothing external in the same units validates the held-out figures above.
 
 ## Training
 

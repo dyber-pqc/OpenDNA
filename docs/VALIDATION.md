@@ -319,7 +319,7 @@ possible to ask what the held-out figure predicted.
 | disorder | 2,031 | AUROC 0.883 | **0.941** (CAID3, 99,239 items) | 106.5% |
 | stability | **123** | Spearman 0.674 | 0.442 (ProteinGym, 4 assays) | 66% |
 | burial | 751 | Spearman 0.737 | 0.356 (CASP12) | **48%** |
-| solubility | 2,144 | — | none | not measurable |
+| solubility | 2,144 | — | **AUROC 0.585** (DeepSol, 1,980; chance 0.500) | see below |
 
 **Held-out figures are unreliable in both directions, not uniformly
 optimistic.** Disorder scores *higher* on an external set than on its own
@@ -350,9 +350,19 @@ the head trained on 2,031 independent proteins generalises, the one trained on
 751 does not, and the one whose enormous row count rests on 123 proteins sits
 between them. [BENCHMARKS.md](BENCHMARKS.md) has the working.
 
-**Solubility has no external measurement at all**, so nothing above applies to
-it in either direction. Its held-out figures should be read as unvalidated
-rather than as good or bad.
+**Solubility now has one external figure, and it is close to chance.** AUROC
+0.585 against the DeepSol test set, where a coin flip scores 0.500. No
+retention ratio is given because the comparison is not like for like: this head
+predicts a continuous eSOL percentage from a cell-free system and those labels
+are binary recombinant expression outcomes, so a head could score 0.58 there
+and still be sound on its own task. What the figure does rule out is the weaker
+claim, that the head ranks proteins by a related property. Nothing external in
+the same units validates its held-out numbers, which should still be read as
+unvalidated.
+
+The same run showed the head emitting percentages from −21.7 to 116.6. A
+solubility percentage outside 0 to 100 has no meaning, and nothing clamps the
+output to the range its units define — a defect independent of any benchmark.
 
 ## Should I trust every residue equally?
 

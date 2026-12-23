@@ -97,7 +97,7 @@ def read_predictions(path):
         rows = csv.DictReader(line for line in handle if not line.startswith("#"))
         if rows.fieldnames is None:
             raise SystemExit(f"{path} has no header row")
-        column = next((c for c in ("solubility", "percentage", "value", "prediction")
+        column = next((c for c in ("solubility_percent", "solubility", "percentage", "value", "prediction")
                        if c in rows.fieldnames), None)
         if column is None:
             raise SystemExit(

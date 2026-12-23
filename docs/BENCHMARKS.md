@@ -138,10 +138,29 @@ a URL in a README does not. It is also why the record below names the archive's
 sha256 — anyone re-running this will likely be fetching from a different place
 than this run did.
 
-### Solubility: method fixed, result pending
+### Solubility: the result
 
-The harness and the data are in place; the scoring run had not finished when
-this was written, so **no figure is reported here yet.** What is settled:
+**AUROC 0.5854 over 1,980 sequences, where a coin flip scores 0.500.** AUPRC
+0.5760 against a 0.5015 base rate. With a cut, which DeepSol's own metrics
+require: accuracy 0.5626 and MCC +0.1256 at 50%, rising only to 0.5697 and
++0.1417 at the best achievable cut — and that cut was fitted on these labels,
+so it is an upper bound rather than a result. DeepSol's abstract reports
+accuracy 0.77 and MCC 0.55 on this set.
+
+**On the only external data that exists, this head barely orders proteins at
+all.** The quantity mismatch below is real and it is not a get-out: eSOL
+cell-free percentages against binary recombinant expression is not a like-for-
+like test, and a head could score 0.58 here while being sound on its own task.
+But 0.58 is weak even read as the weaker claim, that the head ranks proteins by
+a *related* property, which was the only claim this comparison was ever able to
+support.
+
+**A second problem the run exposed, independent of the benchmark.** The
+predicted percentages span **−21.7 to 116.6**. A solubility percentage below
+zero or above one hundred is not a value with a meaning, and the head emits
+both. Nothing clamps the regression output to the range its units define.
+
+What else is settled:
 
 - **Source.** DeepSol's Zenodo deposit, DOI 10.5281/zenodo.1162886, one file
   `sameerkhurana10/DSOL_rv0.2-v0.3.zip`, 97,476,980 bytes, sha256
@@ -161,11 +180,8 @@ this was written, so **no figure is reported here yet.** What is settled:
   insoluble and 7 soluble, leaving 1,980 at 993 soluble to 987 insoluble. The
   exclusion is declared in the output rather than hidden, because DeepSol scored
   the whole set and this head cannot.
-- **What will be reported.** AUROC and AUPRC first, as the only figures needing
-  no chosen cut, then accuracy and MCC at a stated 50% cut and at the best
-  achievable cut, the latter labelled an upper bound because it is fitted on the
-  answers. `scripts/bench_solubility.py` carries its own self-test and refuses on
-  a constant score rather than reporting 0.5.
+- **Reproduce** with `scripts/bench_solubility.py score`, which carries its own
+  self-test and refuses on a constant score rather than reporting 0.5.
 
 **The comparison will not be like for like, and the script says so with every
 number it prints.** This head predicts a continuous eSOL percentage from an
