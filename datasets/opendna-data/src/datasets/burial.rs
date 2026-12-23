@@ -53,10 +53,29 @@ pub const NAME: &str = "burial";
 pub const SOURCES: &[sources::Source] =
     &[sources::CATH_DOMAIN_LIST, sources::CATH_DOMAIN_SEQS, sources::PDB_ENTRIES_IDX];
 
-/// Domains sampled per split. Chosen so the whole build is a few thousand
-/// coordinate files: at a median domain length of 131 that is a few hundred
-/// thousand labelled residues.
-const SAMPLE: [(Split, usize); 3] = [(Split::Train, 1200), (Split::Validation, 150), (Split::Test, 150)];
+/// Domains sampled per split.
+///
+/// Raised tenfold from 1200/150/150 after the head was benchmarked against
+/// CB513, TS115 and CASP12 and kept under half of its held-out rank
+/// correlation, to test whether training breadth was the cause. The old figure
+/// kept 751 training domains out of the 85,325 the `structures` split offers;
+/// this one keeps 7,363.
+///
+/// **Count the independent groups, not the domains.** `structures` splits on
+/// connected components over CATH topology and 30% identity clusters, and its
+/// train split holds 1,006 of them. These 7,363 domains fall into 4,118
+/// sequence clusters but cover only **547 of those 1,006 components**, against
+/// **181** for the old 751-domain sample. So raising the sample 9.8x raised
+/// independent fold coverage 3.0x: the rest is residues per fold. Only 1.84x
+/// more components remain in the pool, which bounds what further sampling
+/// could ever test.
+///
+/// Note that this dataset reports one "group" per domain in its manifest,
+/// since it passes `domain_id` to [`SplitSummary::from_rows`]. That number is a
+/// domain count and must not be read as an independent-group count; the split
+/// guarantee is inherited from `structures`, not re-derived here.
+const SAMPLE: [(Split, usize); 3] =
+    [(Split::Train, 12_000), (Split::Validation, 1_500), (Split::Test, 1_500)];
 
 /// Relative accessibility at or below which a residue counts as buried.
 ///

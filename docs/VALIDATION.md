@@ -23,44 +23,52 @@ never fine-tuned, so each head is a few hundred kilobytes of weights over a
 | Head | Predicts | Honest out-of-domain performance |
 |---|---|---|
 | `disorder` | per-residue intrinsic disorder | AUROC 0.941 on CAID3 Disorder-PDB |
-| `burial` | per-residue relative solvent accessibility | Pearson 0.416 on CASP12 |
+| `burial` | per-residue relative solvent accessibility | Pearson 0.440 on CASP12 |
 | `solubility` | whole-protein solubility, *E. coli* cell-free | see model card |
 | `stability` | ΔΔG for a named point substitution | ~0.44 Spearman out of domain |
 
 Burial now has external figures on three sets, and the spread between them
 matters more than any one of them. Against NetSurfP's own accessibility
-values: **0.739 Pearson on CB513, 0.574 on TS115, 0.416 on CASP12**, where
-NetSurfP-2.0 reports 0.791, 0.771 and 0.728. The gap widens from 0.05 to 0.20
-to 0.31 while theirs barely moves.
+values: **0.749 Pearson on CB513, 0.583 on TS115, 0.440 on CASP12**, where
+NetSurfP-2.0 reports 0.791, 0.771 and 0.728. The gap widens from 0.04 to 0.19
+to 0.29 while theirs barely moves.
 
 The table above quotes the CASP12 figure rather than the CB513 one, because
 CASP12 is the set with the least chance of sharing ancestry with the training
 domains and is therefore the most defensible estimate of what this head does
 on a protein nobody has seen before. Note what that implies about the
-**held-out** figures elsewhere on this page: held-out Spearman is 0.737, and
-on CASP12 it is 0.356. A split drawn from the training pool and clustered
+**held-out** figures elsewhere on this page: held-out Spearman is 0.770, and
+on CASP12 it is 0.380. A split drawn from the training pool and clustered
 against it bounds identity without removing shared ancestry, and on this
 evidence it overstates generalisation by roughly a factor of two.
 
-**The spread is not a dirty test set, and that was tested rather than
-assumed.** Searching all three sets against the 123,251 CATH domain sequences
-the training data was drawn from, at the clustering thresholds the build used,
-55.4% of CB513's targets have a relative, 27.8% of TS115's, and none at all of
-CASP12's. But scoring CB513 over only the 228 targets with *no* relative gives
-0.7425 against 0.7391 for the whole set — removing every related target does
-not lower the score.
+**The spread is not a dirty test set, and that was measured rather than
+assumed or bounded.** All three sets were searched against the 7,363 sequences
+this head actually trained on, at the clustering thresholds the build used —
+a direct count, not an upper bound inferred from the whole of CATH. 25.4% of
+CB513's targets have a training relative (130 of 511), 6.1% of TS115's (7 of
+115), and none at all of CASP12's (0 of 21). Scoring CB513 over only the 381
+targets with *no* relative gives 0.7407 against 0.7492 for the whole set, so
+relatedness is worth about 0.008 Pearson — enough to flatter the easy set
+slightly, nowhere near enough to account for a 0.29 gap. CASP12 has no
+training relative at all, so the lowest figure here is also the cleanest.
 
 Set against a trivial hydrophobicity lookup, which scores 0.410, 0.388 and
 0.293 on the three sets, part of the spread is intrinsic — those targets are
 less predictable from sequence for anything. But from CB513 to CASP12 the
 trivial baseline retains 71.5% of its correlation, NetSurfP-2.0 retains 92.0%,
-and this head retains **56.3%**. As lift over that baseline this head falls
-from 1.80x to 1.42x while NetSurfP rises to 2.48x.
+and this head retains **58.7%**. As lift over that baseline this head falls
+from 1.83x to 1.50x while NetSurfP rises to 2.48x.
 
-**This head adds least where it is needed most**, which points at capacity and
-training breadth — 939 training domains on a frozen embedder — rather than at
-the benchmark. Adding alignment profiles is ruled out as the fix, and the
-working is in [BENCHMARKS.md](BENCHMARKS.md).
+**This head adds least where it is needed most.** Two candidate explanations
+have now been tested and both are ruled out. Alignment profiles are not the
+missing input. And training breadth is not the limit either: the pool was
+raised from 751 to 7,363 domains — 9.8x the domains, 9.9x the labelled
+residues, and **3.0x the independent groups**, from 181 to 547 — and the
+external figures moved 0.010, 0.009 and 0.023, about a fifteenth of the CASP12
+gap. The fraction of held-out accuracy that survives the move to CASP12 did not
+change (57.8% before, 58.2% after). What is left is a small head on a frozen
+embedder, and the working is in [BENCHMARKS.md](BENCHMARKS.md).
 
 The stability figure is the one to read carefully. 0.44 Spearman makes it a
 ranking signal for prioritising constructs, not a measurement of ΔΔG. Each
@@ -270,12 +278,16 @@ the first time they have been checked against data from elsewhere — gives this
 
 | Nominal | Half-width | Held out | CB513 | TS115 | CASP12 |
 |---|---|---|---|---|---|
-| 0.50 | ±0.0722 | 0.433 | 0.396 | 0.348 | 0.299 |
-| 0.80 | ±0.1700 | 0.760 | 0.664 | 0.598 | 0.533 |
-| 0.90 | ±0.2366 | 0.875 | 0.781 | 0.714 | **0.654** |
+| 0.50 | ±0.0642 | 0.444 | 0.383 | 0.333 | 0.288 |
+| 0.80 | ±0.1590 | 0.765 | 0.647 | 0.582 | 0.525 |
+| 0.90 | ±0.2266 | 0.877 | 0.769 | 0.701 | **0.644** |
 
-Mean absolute error rises with it: 0.1154 held out, then 0.1476, 0.1748 and
-0.1982, the last being 72% worse than the figure this page quotes.
+Mean absolute error rises with it: 0.1062 held out, then 0.1449, 0.1727 and
+0.1940, the last being 83% worse than the figure this page quotes. Retraining
+the head on ten times the data did not improve any of this — the 90% band
+covered 0.654 of CASP12 before and 0.644 after — and because held-out error
+fell while out-of-domain error did not, the inflation grew from 72% to 83%.
+Accuracy and calibration came apart, and only accuracy improved.
 
 **So a band labelled 90% delivers 65% on a protein from outside.** To reach 90%
 on CASP12 the half-width would have to be **±0.447** rather than ±0.237 — on a
@@ -318,7 +330,7 @@ possible to ask what the held-out figure predicted.
 |---|---|---|---|---|
 | disorder | 2,031 | AUROC 0.883 | **0.941** (CAID3, 99,239 items) | 106.5% |
 | stability | **123** | Spearman 0.674 | 0.442 (ProteinGym, 4 assays) | 66% |
-| burial | 751 | Spearman 0.737 | 0.356 (CASP12) | **48%** |
+| burial | **547** | Spearman 0.770 | 0.380 (CASP12) | **49%** |
 | solubility | 2,144 | — | **AUROC 0.585** (DeepSol, 1,980; chance 0.500) | see below |
 
 **Held-out figures are unreliable in both directions, not uniformly
@@ -336,19 +348,40 @@ than it validates. And ProteinGym's assays measure variant abundance rather than
 best.
 
 **The first column is the one that is missing everywhere else in this
-project.** Split sizes are reported as rows: stability's test split is quoted
+project, and it was itself wrong for burial.** Split sizes are reported as rows: stability's test split is quoted
 as n = 36,369, which reads as a large sample, and those rows come from 24
 distinct proteins. Its 314,716 training rows come from 123. For a figure
 describing how a head behaves on a protein it has not seen, the protein count
 is the sample size and the row count is not, and until now only the row count
 appeared. The model cards now give both.
 
-This also supports what the burial investigation concluded from a different
-direction. Burial's collapse was traced to capacity and training breadth rather
-than to input features or a dirty test set, and across heads the pattern holds:
-the head trained on 2,031 independent proteins generalises, the one trained on
-751 does not, and the one whose enormous row count rests on 123 proteins sits
-between them. [BENCHMARKS.md](BENCHMARKS.md) has the working.
+**Burial's figure in that first column was wrong until now, and the error was
+the exact one this section exists to warn about.** The manifest reports one
+"group" per burial domain, because the builder passes `domain_id` as the group
+id and inherits its split guarantee from `structures` rather than re-deriving
+it. So the published 751 was a domain count wearing a group label. The real
+unit is the connected component over CATH topology and 30% identity cluster
+that `structures` splits on, and burial's training domains cover **547 of the
+1,006** such components — 181 before the retrain. The column above now carries
+the component count. It is a smaller number than the one this project had been
+quoting, and it is the honest one.
+
+The cross-head pattern then invites an obvious reading — that independent
+protein count drives generalisation, since the head trained on 2,031 of them
+generalises and the one trained on 181 did not — and burial was retrained
+specifically to test it. Tripling the component coverage, from 181 to 547 along
+with 9.9x the labelled residues, moved its external Pearson by 0.010 on CB513,
+0.009 on TS115 and 0.023 on CASP12, and left the retained fraction in the table
+above where it was. **So the correlation in that column is not a lever, at
+least not over the range the data allows.** Be precise about that range: this
+tested a 3x rise in components, not a tenfold one, and only 1.84x more remain
+in the pool before CATH is exhausted. A further 1.84x is unlikely to deliver
+what 3x did not, and it is the most the dataset can offer.
+
+Training breadth therefore joins input features and test-set contamination as a
+ruled-out explanation for burial, within the limits of what CATH can supply,
+and what remains is the frozen embedder and the size of the head on top of it.
+[BENCHMARKS.md](BENCHMARKS.md) has the working.
 
 **Solubility now has one external figure, and it is close to chance.** AUROC
 0.585 against the DeepSol test set, where a coin flip scores 0.500. No

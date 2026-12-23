@@ -12,6 +12,60 @@ said here.
 
 Changes made after `v0.6.0-rc1` was tagged. Nothing here is in that tag.
 
+### Changed — the burial head retrained on ten times the data, with a negative result
+
+`SAMPLE` in `datasets/opendna-data/src/datasets/burial.rs` goes from
+1200/150/150 domains to 12000/1500/1500, giving **7,363 training domains and
+1,023,468 labelled residues** against 751 and roughly 111,000. The head was
+retrained with every other setting held fixed, to test the one explanation the
+external benchmarks had left standing: that it was starved of data.
+
+It was not, or not mainly. Held-out Pearson improved from 0.721 to 0.755, but
+the external sets moved only 0.010 (CB513), 0.009 (TS115) and 0.023 (CASP12) --
+roughly a fifteenth of the 0.29 CASP12 gap for 9.9x the data. The share of
+held-out accuracy that survives the move to CASP12 did not change (57.8% to
+58.2%). Out-of-domain interval coverage did not improve and on CASP12 fell
+slightly, so the MAE inflation there **grew from 72% to 83%**: accuracy and
+calibration came apart, and only accuracy improved.
+
+The head is kept, because it is better on every external set and every held-out
+metric, and every card and doc figure is updated to the new numbers. But it is
+recorded as a negative result. Training breadth now joins input features and
+test-set contamination as a ruled-out explanation; what is left is the frozen
+embedder and the head's capacity. Two facts bound the remedy: the head still
+peaks at epoch 2 and overfits after, as the old one peaked at epoch 4, and the
+85,325 domains in the `structures` split fall into only 1,006 clusters at the
+identity the build clusters by, so more sampling buys residues per fold rather
+than folds.
+
+**A third correction, and the sharpest.** `docs/VALIDATION.md` carries a column
+headed "Independent training proteins", added to make the point that row counts
+are not sample sizes -- and burial's entry in it was a row count. The builder
+passes `domain_id` to `SplitSummary::from_rows`, so the manifest reports one
+"group" per domain and inherits its split guarantee from `structures` instead of
+re-deriving it. Measured against `structures`' `split_group` column, burial's
+training domains cover **547 of 1,006** independent components, and the old
+sample covered **181**. So the retrain raised domains 9.8x but independent fold
+coverage only 3.0x, and the published figures of 751 and 7,363 are both replaced
+by component counts. The old sample was rebuilt exactly to measure this
+(`--max-domains 1500` reproduces 751/95/93, since the sampler takes a prefix of
+a seeded shuffle). The conclusion survives, because only 1.84x more components
+exist in the pool: the untested part of the data hypothesis is the unreachable
+part.
+
+Two further corrections come with it. The contamination analysis no longer infers an
+upper bound from all of CATH: the three sets are now searched against the exact
+7,363 training sequences, giving a direct count of 25.4% of CB513's targets,
+6.1% of TS115's and **0% of CASP12's**. And the CB513 ablation changed sign --
+removing related targets now *lowers* the score slightly, 0.7407 against
+0.7492, where against the thin 751-domain head it raised it. The earlier null
+result was a property of that thin training set and is corrected rather than
+left standing.
+
+`datasets/sources.lock` re-pins the wwPDB entry index, whose checksum had
+drifted upstream; the build refused until it was re-pinned, which is the
+lockfile working as designed.
+
 ### Added — a plan for the two heads with no external benchmark
 
 [BENCHMARKS.md](BENCHMARKS.md) sets out how burial and solubility get placed

@@ -3,8 +3,8 @@
   "embedding_model": "facebook/esm2_t30_150M_UR50D",
   "embedding_dim": 640,
   "version": "0.1.0",
-  "build": "1853a82710875d5e",
-  "weights_sha256": "390b750a771305e896405c9054a7a377ed115441d7375bc178cbb284648782c8",
+  "build": "546de73b781754a7",
+  "weights_sha256": "29f1bdbd406e2c6f34263af172bb1f42b3abd54b8b4e12880a388aa2fca4c965",
   "with_burial": false,
   "calibration": null,
   "abstention": null,
@@ -13,20 +13,20 @@
     "levels": [
       {
         "nominal": 0.5,
-        "half_width": 0.07223328948020935,
-        "achieved": 0.43296540584197063
+        "half_width": 0.06424512714147568,
+        "achieved": 0.44405439858558554
       },
       {
         "nominal": 0.8,
-        "half_width": 0.17001113668084145,
-        "achieved": 0.7599273118858527
+        "half_width": 0.15896117687225342,
+        "achieved": 0.7653852806088132
       },
       {
         "nominal": 0.9,
-        "half_width": 0.23660532385110855,
-        "achieved": 0.8753533449993269
+        "half_width": 0.22659540176391602,
+        "achieved": 0.8769049434042036
       }
     ],
-    "held_out_mae": 0.11538975006498242
+    "held_out_mae": 0.10618524876043886
   }
 }

@@ -359,9 +359,9 @@ what their Table 2 reports.
 
 | Set | Targets | Residues | This head (pooled) | NetSurfP-2.0 | NetSurfP-3.0 | Gap |
 |---|---|---|---|---|---|---|
-| CB513 | 511 | 84,336 | **0.739** | 0.791 | 0.793 | −0.05 |
-| TS115 | 115 | 29,704 | **0.574** | 0.771 | 0.776 | −0.20 |
-| CASP12 | 21 | 7,256 | **0.416** | 0.728 | 0.707 | −0.31 |
+| CB513 | 511 | 84,336 | **0.749** | 0.791 | 0.793 | −0.04 |
+| TS115 | 115 | 29,704 | **0.583** | 0.771 | 0.776 | −0.19 |
+| CASP12 | 21 | 7,256 | **0.440** | 0.728 | 0.707 | −0.29 |
 
 Per target rather than pooled: 0.720, 0.531 and 0.410. Pooled Spearman: 0.757,
 0.549 and 0.356.
@@ -394,29 +394,38 @@ by the cleanest test available.
 `mmseqs` release `20-ae60e` was installed and each set searched against all
 123,251 CATH 4.4 S100 domain sequences, at the same `--min-seq-id 0.3 -c 0.8`
 the burial build clustered with. The CATH files were checksum-verified against
-`sources.lock`, so these are the bytes the training pipeline used.
+`sources.lock`, so these are the bytes the training pipeline used. That gave an
+*upper bound* on contamination, because only a sampled subset of CATH reaches
+the training split.
 
-| Set | Targets | With a CATH relative | Median relatives | Upper bound on targets with a *training* relative |
-|---|---|---|---|---|
-| CB513 | 511 | 55.4% | 11 | 9.5% |
-| TS115 | 115 | 27.8% | 1 | 0.7% |
-| CASP12 | 21 | **0.0%** | 0 | 0.0% |
+The bound has since been replaced by a direct count. The built dataset carries
+its training sequences, so the three sets were re-searched against exactly the
+7,363 domains the current head trained on, at the same thresholds. No inference
+is needed:
+
+| Set | Targets | With a *training* relative | Median identity of best hit |
+|---|---|---|---|
+| CB513 | 511 | 25.4% (130) | 0.578 |
+| TS115 | 115 | 6.1% (7) | 0.986 |
+| CASP12 | 21 | **0.0%** (0) | — |
 
 Not one of CASP12's 21 targets has a single relative at 30% identity and 80%
-coverage anywhere in CATH. The last column treats every relative as
-independently drawable from the 939 domains the build kept, which over-states
-it, because relatives share a 30% cluster and the build sampled within
-clusters.
+coverage among the training domains -- nor, by the earlier search, anywhere in
+CATH at all.
 
-So far this supports the applicability story. **The ablation destroys it.**
-Scoring CB513 over only the 228 targets with *no* CATH relative at all -- 37,657
-residues -- gives **0.7425 Pearson against 0.7391 for the full set**. Removing
-every target related to the training universe does not lower the score. It
-raises it, slightly.
+**The ablation.** Scoring CB513 over only the 381 targets with *no* training
+relative -- 64,820 residues -- gives **0.7407 Pearson against 0.7492 for the
+full set**. Relatedness is worth about 0.008 Pearson: it flatters the easy set
+slightly, and cannot account for a gap of 0.29.
 
-Relatedness to the training data therefore explains none of CB513's advantage,
-and the leakage bound above, though real, is not doing the work either. Both
-readings are withdrawn.
+This is a change of sign worth recording. The same ablation run against the
+earlier 751-domain head *raised* the score (0.7425 against 0.7391), which was
+reported here as relatedness explaining none of the advantage. With a tenfold
+larger training pool the effect became small and positive, which is the
+direction one should expect. The conclusion is unchanged in substance --
+contamination does not explain the spread, and CASP12 is clean by construction
+-- but the earlier null result was a property of a thin training set, not a
+general finding, and is corrected rather than quietly left standing.
 
 ### The profile hypothesis, tested and refuted
 
@@ -448,7 +457,7 @@ capacity to overfit, no training data and no representation to blame.
 | | CB513 | TS115 | CASP12 | Retained |
 |---|---|---|---|---|
 | Trivial hydrophobicity | 0.410 | 0.388 | 0.293 | **71.5%** |
-| This head | 0.739 | 0.574 | 0.416 | **56.3%** |
+| This head | 0.749 | 0.583 | 0.440 | **58.7%** |
 | NetSurfP-2.0 | 0.791 | 0.771 | 0.728 | **92.0%** |
 
 Two things follow, and together they are the conclusion of this investigation.
@@ -461,7 +470,7 @@ pathology, which is worth knowing before reading the rest.
 
 **But this head loses more than intrinsic difficulty accounts for, and
 NetSurfP loses less.** Expressed as lift over the trivial baseline, this head
-goes from 1.80x on CB513 to 1.42x on CASP12, while NetSurfP goes from 1.93x to
+goes from 1.83x on CB513 to 1.50x on CASP12, while NetSurfP goes from 1.93x to
 **2.48x**. As the problem gets harder, NetSurfP extracts progressively more
 than hydrophobicity alone, and this head extracts progressively less.
 
@@ -474,16 +483,119 @@ investigation that survives its own test.
 ### What it points at, and what it rules out as a fix
 
 It does not point at the input representation, since profiles were just
-refuted. It points at capacity and training breadth: this is a small network on
-*frozen* ESM-2 embeddings fitted to 939 CATH domains, where NetSurfP-2.0 was
-trained end to end on 10,337 proteins. A frozen representation can only expose
-what it already encodes, and 939 domains is thin coverage of fold space.
+refuted. The remaining candidates were capacity and training breadth: this is a
+small network on *frozen* ESM-2 embeddings, where NetSurfP-2.0 was trained end
+to end on 10,337 proteins. A frozen representation can only expose what it
+already encodes, and 751 domains was thin coverage of fold space.
 
-That makes the candidate remedies, in order: more training data and broader
+**Training breadth has since been tested directly and is also ruled out** --
+see "Ten times the data, and what it bought" below. What survives both tests is
+the frozen representation and the head's capacity.
+
+That made the candidate remedies, in order: more training data and broader
 fold coverage; unfreezing the embedder or taking a larger one; and a target
 definition closer to the one being evaluated. Adding profile features, which
-would have been the obvious move an hour ago, is now the one option the
-evidence argues against.
+would have been the obvious move an hour earlier, is the one option the
+evidence argues against. The first remedy on that list has now been tried.
+
+### Ten times the data, and what it bought
+
+The cheapest hypothesis was the first to test. `SAMPLE` in
+`datasets/opendna-data/src/datasets/burial.rs` was raised from 1200/150/150
+domains to 12000/1500/1500 and the dataset rebuilt, giving **7,363 training
+domains and 1,023,468 labelled residues** against 751 and roughly 111,000. The
+head was retrained with every other setting held fixed -- same embedder, same
+optimiser, learning rate, batch size and seed -- so the data is the only
+changed variable.
+
+**How much breadth that actually bought, counted properly.** Domains are not
+independent units. `structures` splits on connected components over CATH
+topology and 30% identity clusters, and burial inherits those splits rather
+than re-deriving them, so the right denominator is components. Both samples
+were measured against `structures`' `split_group` column:
+
+| | Old sample | New sample | Growth |
+|---|---|---|---|
+| Training domains | 751 | 7,363 | 9.80x |
+| Sequence clusters at 30% / 80% | -- | 4,118 | -- |
+| **Independent split components** | **181** | **547** | **3.02x** |
+| CATH topologies | 202 | 580 | 2.87x |
+| Components available in the pool | 1,006 | 1,006 | -- |
+
+The old sample was reproduced exactly for this, not estimated: `sample()`
+shuffles with a fixed seed and takes a prefix, so `--max-domains 1500` yields
+1200/150/150 and rebuilt the old dataset to the row -- 751/95/93. Its domains
+and its components are both strict subsets of the new ones.
+
+So this experiment tested a **3x rise in independent fold coverage**, alongside
+a 9.9x rise in labelled residues. That is the honest description of it, and it
+bounds the conclusion below. It also bounds the remedy: only **1.84x** more
+components exist in the pool before CATH is exhausted, so no amount of further
+sampling can repeat even this experiment's breadth increase.
+
+Three controls are worth stating before the numbers, because each of them could
+have produced a difference that was not about data volume:
+
+- The old 939 annotated domains are a **strict subset** of the new 9,242. The
+  embedding step reported "8229 to embed, 939 already cached", which is a
+  direct check rather than an assumption. This is more of the same population.
+- The buried fraction held at **52.7% against 52.8%**, so the label
+  distribution did not shift.
+- The before-picture was re-measured **on the same GPU** the retrained head was
+  scored on. Moving the baseline from CPU to GPU changed all three external
+  Pearson figures by less than 0.0001, so the device is not a confound.
+
+| | 751 domains | 7,363 domains | Change |
+|---|---|---|---|
+| Labelled residues, training split | ~111,000 | 1,023,468 | 9.2x |
+| Held-out Pearson | 0.7206 | **0.7555** | +0.035 |
+| Held-out Spearman | 0.7372 | **0.7697** | +0.033 |
+| Held-out MAE | 0.1154 | **0.1062** | −8% |
+| CB513 | 0.7391 | **0.7492** | +0.010 |
+| TS115 | 0.5739 | **0.5831** | +0.009 |
+| CASP12 | 0.4163 | **0.4395** | +0.023 |
+| CASP12 Spearman | 0.3560 | **0.3796** | +0.024 |
+| CASP12, 90% interval coverage | 0.654 | 0.644 | −0.010 |
+| CASP12 half-width needed at 90% | ±0.4473 | ±0.4466 | −0.0007 |
+| Held-out Pearson retained on CASP12 | 57.8% | 58.2% | +0.4pt |
+
+**The hypothesis is refuted over the range the data allows, and the shape of
+the refutation is the useful part.** Held-out accuracy improved by 0.035
+Pearson. The external sets improved by 0.010, 0.009 and 0.023 -- real, and
+kept, but roughly a fifteenth of the 0.29 CASP12 gap in exchange for 9.9x the
+labelled residues and 3x the independent components. The fraction of held-out
+accuracy surviving the move to CASP12 did not move at all. More data bought
+accuracy and bought no generalisation.
+
+The qualifier matters and is not a hedge. This did not test a tenfold increase
+in fold breadth; it tested a threefold one. What makes the conclusion hold
+anyway is that the pool cannot supply a tenfold one -- 1,006 components exist
+and 547 are already covered -- so the untested part of the hypothesis is also
+the unreachable part. Within what CATH can give, breadth is not the lever.
+
+Calibration did worse than that. Out-of-domain interval coverage did not
+improve, and on CASP12 it fell slightly; the half-width CASP12 would have
+needed is unchanged to three decimal places. Because held-out error fell while
+out-of-domain error did not, the MAE inflation on CASP12 **grew from 72% to
+83%**. Accuracy and calibration came apart, and only accuracy improved. A head
+that is better on average and no better calibrated out of domain is, for the
+uncertainty-propagation work this project plans, barely better at all.
+
+Two facts bound what more of the same would do:
+
+- The head still peaked at **epoch 2** and overfitted steadily afterwards,
+  exactly as the 751-domain head peaked at epoch 4. Ten times the data did not
+  buy it more epochs before it began memorising, which is what a
+  capacity-limited model looks like rather than a data-limited one.
+- The pool is close to exhausted in the dimension that matters. The 85,325
+  domains in the `structures` train split fall into only **1,006 independent
+  components**, of which 547 are already covered. Sampling all of CATH would
+  add at most 1.84x more folds, and mostly residues per fold.
+
+The retrained head was kept, because it is better on every external set and on
+every held-out metric. But it is recorded here as a negative result: the
+cheapest remedy is now closed off, for a few hours of compute, and the next one
+to try is unfreezing the embedder or taking a larger one.
 
 ## The intervals, checked against data from outside for the first time
 
@@ -495,12 +607,12 @@ training data, and until now that is the only place they had been measured.
 
 | Nominal | Half-width | Held out | CB513 | TS115 | CASP12 | Width needed on CASP12 |
 |---|---|---|---|---|---|---|
-| 0.50 | ±0.0722 | 0.433 | 0.396 | 0.348 | 0.299 | ±0.1523 |
-| 0.80 | ±0.1700 | 0.760 | 0.664 | 0.598 | 0.533 | ±0.3500 |
-| 0.90 | ±0.2366 | 0.875 | 0.781 | 0.714 | **0.654** | **±0.4473** |
+| 0.50 | ±0.0642 | 0.444 | 0.383 | 0.333 | 0.288 | ±0.1468 |
+| 0.80 | ±0.1590 | 0.765 | 0.647 | 0.582 | 0.525 | ±0.3428 |
+| 0.90 | ±0.2266 | 0.877 | 0.769 | 0.701 | **0.644** | **±0.4466** |
 
-Mean absolute error moves the same way: 0.1154 held out, then 0.1476 (+28%),
-0.1748 (+51%) and 0.1982 (+72%).
+Mean absolute error moves the same way: 0.1062 held out, then 0.1449 (+36%),
+0.1727 (+63%) and 0.1940 (+83%).
 
 **A band labelled 90% delivers 65% on a protein from outside the training
 pool.** Reaching 90% on CASP12 would need ±0.447 on a 0 to 1 scale, which is
@@ -521,15 +633,20 @@ Reproduce with `scripts/bench_burial.py coverage <reference> <predictions>
 
 ### What is still unrun
 
-TS115 and CASP12, which are two more `prepare` runs against archives on the
-same DTU page and would turn one figure into three. The third arm that
-recomputes accessibility from coordinates. And the overlap check above, which
-is the one that decides whether any of this is quotable.
+TS115, CASP12 and the overlap check were all unrun when this was written and
+have since been done; what they found is above. What remains unrun is **the
+third arm that recomputes accessibility from coordinates** with this project's
+own DSSP, which is the one that would separate convention from skill, and
+**fold-level homology** between these sets and the training domains. Sequence
+overlap is now counted directly and is small; shared ancestry above the
+sequence level is not bounded by anything measured here.
 
 Verified: the arithmetic against numpy, the masking, the alignment checks, all
 refusals against synthetic archives, every layout fact against the real
 archive, and the installation that produced the predictions (`selftest`, 18
-passed). The run took 4m27s on CPU for 511 sequences.
+passed). CB513's 511 sequences took 4m27s on CPU and 23.9s on a CUDA GPU, and
+the two devices agreed on all three external Pearson figures to four decimal
+places.
 
 ## What done looks like
 
