@@ -63,9 +63,43 @@ Baseline: Predicting the training-set mean accessibility for every residue.
 
 Validation chose the epoch that was kept (epoch 4 of 14 run). The test split was evaluated once, afterwards. Splits come from the dataset builder, which clusters by sequence identity so near-identical proteins cannot appear on both sides.
 
+Train 751 domains; validation 95; test 93.
+
+**The row count is not the sample size.** 751 training domains is thin coverage of fold space, and the external figures above are what that costs.
+
 ### Against published benchmarks
 
-None. The external benchmarks for this task come from sources whose terms do not permit redistribution, or from services that have been retired, so there is no set this head can be scored on alongside other published methods. The figures above are therefore not evidence of where it stands relative to the field — only of how it does on data drawn the way its training data was drawn.
+Three sets, scored against NetSurfP's own accessibility values, Pearson because that is what their Table 2 reports:
+
+| Set | Targets | Residues | This head | NetSurfP-2.0 | NetSurfP-3.0 |
+|---|---|---|---|---|---|
+| CB513 | 511 | 84,336 | **0.739** | 0.791 | 0.793 |
+| TS115 | 115 | 29,704 | **0.574** | 0.771 | 0.776 |
+| CASP12 | 21 | 7,256 | **0.416** | 0.728 | 0.707 |
+
+**Read the spread before the numbers.** The gap to NetSurfP widens from 0.05 on CB513 to 0.20 on TS115 to 0.31 on CASP12, while their own figures barely move across the same three sets. Whatever makes the later sets harder costs this head about five times what it costs them. Reporting CB513 alone would have been flattering and wrong.
+
+Length does not explain it: TS115 is the shorter set and scores 0.16 worse. Nor does windowing past the embedder's 1024-residue limit, which touches one target in TS115, one in CASP12 and none in CB513. Nor does chain context: CB513 has more non-A chains than either. Nor the normalisation convention, which moves the three figures by 0.0007, 0.0002 and 0.012.
+
+**Relatedness to the training data does not explain the spread, and this was tested rather than assumed.** Each set was searched with `mmseqs` against all 123,251 CATH 4.4 S100 domain sequences, at the same 30% identity and 80% coverage the build clustered with. The share of targets with a CATH relative is 55.4% for CB513, 27.8% for TS115 and **none at all** for CASP12, which tracks the scores — but scoring CB513 over only the 228 targets with *no* CATH relative gives **0.7425, against 0.7391 for the full set**. Removing every related target does not lower the score. Contamination is also bounded: the build kept 939 of 123,251 CATH domains, putting an upper bound of 9.5% of CB513 targets on having any training relative, and 0% for CASP12.
+
+**What does explain it, measured against a baseline with nothing to hide.** A trivial Kyte-Doolittle hydrophobicity lookup — no training, no parameters — scores 0.410, 0.388 and 0.293 on the three sets. So part of the spread is intrinsic: accessibility on the later sets is simply less predictable from sequence composition, for anything. Set beside that baseline:
+
+| | CB513 | TS115 | CASP12 | Retained |
+|---|---|---|---|---|
+| Trivial hydrophobicity | 0.410 | 0.388 | 0.293 | 71.5% |
+| This head | 0.739 | 0.574 | 0.416 | **56.3%** |
+| NetSurfP-2.0 | 0.791 | 0.771 | 0.728 | 92.0% |
+
+As lift over that baseline, this head falls from 1.80x to 1.42x while NetSurfP rises from 1.93x to 2.48x. **This head adds least where it is needed most**: close to the state of the art on the easy set, closer to a lookup table than to NetSurfP on the hard one.
+
+That points at capacity and training breadth rather than input features. This is a small network on *frozen* embeddings fitted to 939 CATH domains; NetSurfP-2.0 trained end to end on 10,337 proteins. Adding alignment profiles is specifically ruled out as the remedy: giving the same trivial model a profile instead of a single sequence helps *less* on the harder sets (gain 0.057, 0.048, 0.037), and CASP12's alignment depth is slightly higher than CB513's, not lower.
+
+**So treat the held-out figures above with suspicion.** The held-out Spearman on this page is 0.737 and is presented as the honest out-of-domain number. On CASP12 the pooled Spearman is 0.356. The held-out split was drawn from the same pool as the training data, which bounds sequence identity without removing shared ancestry at the fold level, and on this evidence it overstates generalisation by roughly a factor of two. **0.416 Pearson on CASP12 is the most defensible estimate of what this head does on a protein nobody has seen before.**
+
+**Still unmeasured:** fold-level homology between these sets and the 939 training domains. Direct overlap is bounded and negligible; shared ancestry is not bounded by anything here. See [BENCHMARKS.md](../docs/BENCHMARKS.md).
+
+Reproduce it with `scripts/bench_burial.py`; the method is in [BENCHMARKS.md](../docs/BENCHMARKS.md).
 
 ## Training
 
@@ -135,6 +169,8 @@ A point estimate invites being read as a measurement. These intervals say how wi
 | 90% | ±0.237 RSA | 87.5% |
 
 Mean absolute error on the same split is 0.115 RSA.
+
+**Out of domain these intervals do not hold.** Measured against the three NetSurfP sets, the 90% band covers 0.781 on CB513, 0.714 on TS115 and **0.654** on CASP12, where this page claims 0.875. Mean absolute error goes from 0.1154 held out to 0.1982 on CASP12, 72% worse. Reaching 90% coverage on CASP12 would need a half-width of **±0.447** rather than ±0.237 — most of a 0 to 1 scale. Read every number in this section as holding for proteins resembling the training pool, and as optimistic by roughly a quarter of its nominal coverage otherwise. `scripts/bench_burial.py coverage` reproduces it.
 
 The achieved column is there because it differs from the nominal one, and it can differ either way. A conformal guarantee assumes the calibration and held-out sets are exchangeable, and this project's splits are deliberately not: the dataset builder clusters by sequence identity so that near-identical proteins cannot straddle a split, which makes the held-out set systematically more distant than a random sample. That is the right way to build the splits, and the cost is that the guarantee is approximate. The measured column is the one to believe, in whichever direction it points. On this head it points the same way at every level: the intervals cover less than they say, so read each one as the lower bound of a range that ought to be wider.
 

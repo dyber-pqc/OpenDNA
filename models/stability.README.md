@@ -65,6 +65,10 @@ Baseline: The language model's masked log-odds used directly, with no trained he
 
 Validation chose the epoch that was kept (epoch 1 of 11 run). The test split was evaluated once, afterwards. Splits come from the dataset builder, which clusters by sequence identity so near-identical proteins cannot appear on both sides.
 
+Train 314,716 rows from 123 proteins; validation 37,983 rows from 18; test 36,369 rows from 24.
+
+**The row count is not the sample size.** The 36,369 test rows are substitutions drawn from 24 distinct proteins, and the 314,716 training rows from 123. For any statement about a protein the head has not seen, the protein count is what governs, and it is small. This is the likeliest reason the out-of-domain Spearman below is a third lower than the held-out figure.
+
 ### Against published benchmarks
 
 **proteingym-stability-out-of-domain** — 13747 items scored.

@@ -68,6 +68,10 @@ F1, balanced accuracy and MCC above are computed at a probability of 0.5 on the 
 
 Validation chose the epoch that was kept (epoch 5 of 15 run). The test split was evaluated once, afterwards. Splits come from the dataset builder, which clusters by sequence identity so near-identical proteins cannot appear on both sides.
 
+Train 2,455 chains from 2,031 groups; validation 327 from 271; test 404 from 297.
+
+**The row count is not the sample size.** 2,031 independent training groups is the broadest coverage of any head here, and this is the only head whose external score matches its held-out score rather than falling below it.
+
 ### Against published benchmarks
 
 **caid3-disorder-pdb** — 99239 items scored.

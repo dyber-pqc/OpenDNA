@@ -117,13 +117,68 @@ one the model cards assume: the obstacle is almost never a restrictive
 licence. It is the **absence** of any licence on the data, which is not the
 same thing and does not permit redistribution either.
 
-| Source | Code terms | Data terms | Redistribution |
-|---|---|---|---|
-| PDB coordinates (wwPDB, RCSB) | n/a | **CC0 1.0 Universal** | Permitted, commercial included |
-| NetSurfP-2.0 sets (CB513, TS115, CASP12) | not stated | **not stated** | No grant |
-| DeepSol | MIT | **not stated** (Zenodo: "Other (Open)") | No grant for the data |
-| PEER | Apache 2.0 | **not stated** | No grant |
-| SoluProt datasets | service terms: academic, non-commercial | **not stated** | No grant |
+| Source | Code terms | Data terms | Redistribution | Reachable 23 Dec 2026 |
+|---|---|---|---|---|
+| PDB coordinates (wwPDB, RCSB) | n/a | **CC0 1.0 Universal** | Permitted, commercial included | yes |
+| NetSurfP-2.0 sets (CB513, TS115, CASP12) | not stated | **not stated** | No grant | yes, all three fetched |
+| DeepSol | MIT | **not stated** (Zenodo: "Other (Open)") | No grant for the data | **yes, via Zenodo only** |
+| PEER | Apache 2.0 | **not stated** | No grant | **no — bucket deleted** |
+| SoluProt datasets | service terms: academic, non-commercial | **not stated** | No grant | **no — 404** |
+
+**Availability turned out to be the binding constraint after all, just not through
+licensing.** Two of the three solubility routes are simply gone. PEER's codebase
+points at `miladeepgraphlearningproteindata.s3.us-east-2.amazonaws.com`, which now
+answers `NoSuchBucket`; the SoluProt data archives answer 404. Only the DeepSol
+deposit on Zenodo is still live, as a single 97 MB archive, and it is reachable
+by DOI rather than by the project's own URLs.
+
+That is an argument for the recompute-and-rebuild pattern beyond the licence
+question. A fetch script pinned to a DOI survives a lab changing its web host;
+a URL in a README does not. It is also why the record below names the archive's
+sha256 — anyone re-running this will likely be fetching from a different place
+than this run did.
+
+### Solubility: method fixed, result pending
+
+The harness and the data are in place; the scoring run had not finished when
+this was written, so **no figure is reported here yet.** What is settled:
+
+- **Source.** DeepSol's Zenodo deposit, DOI 10.5281/zenodo.1162886, one file
+  `sameerkhurana10/DSOL_rv0.2-v0.3.zip`, 97,476,980 bytes, sha256
+  `dbfba6b75083157aa321687a410c59ec3f807e81b4380901ec5b0f2cb1899849`.
+- **Split confirmed by arithmetic rather than by trust.** The label files are
+  one byte pair per line, so `test_tgt` at 3,998 bytes is 1,999 labels,
+  `train_tgt` at 124,956 is 62,478 and `val_tgt` at 13,884 is 6,942 — the split
+  this page already named. The test labels are 999 insoluble and 1,000 soluble.
+- **A discrepancy worth recording, not resolving.** The DeepSol paper describes
+  its test set as "1000 soluble and 1001 insoluble protein sequences", which is
+  2,001. The distributed archive holds 1,999 and PEER's description agrees with
+  the archive. The two agree with each other and differ from the paper by two
+  insoluble sequences. Nothing here depends on which is right, but a reader
+  comparing counts should know they do not match.
+- **19 of the 1,999 cannot be scored at all**, being longer than the embedding
+  model's 1024-residue limit, which this head cannot window around. They are 12
+  insoluble and 7 soluble, leaving 1,980 at 993 soluble to 987 insoluble. The
+  exclusion is declared in the output rather than hidden, because DeepSol scored
+  the whole set and this head cannot.
+- **What will be reported.** AUROC and AUPRC first, as the only figures needing
+  no chosen cut, then accuracy and MCC at a stated 50% cut and at the best
+  achievable cut, the latter labelled an upper bound because it is fitted on the
+  answers. `scripts/bench_solubility.py` carries its own self-test and refuses on
+  a constant score rather than reporting 0.5.
+
+**The comparison will not be like for like, and the script says so with every
+number it prints.** This head predicts a continuous eSOL percentage from an
+*E. coli* cell-free system; these labels are binary recombinant expression
+outcomes. A good score is evidence the head orders proteins by a related
+property, not that it competes at DeepSol's task.
+
+One published figure is quotable and one is not. DeepSol's abstract was read
+directly and reports accuracy 0.77 and MCC 0.55 on this set, unattributed to a
+variant. The per-variant table was reachable only through a generated summary
+rather than the paper's own text, so those numbers are **not** quoted here or in
+the script. Whether the paper reports an AUROC for this set at all is still
+unconfirmed.
 
 Two things follow. Where a dataset carries no licence, scoring on it locally
 and publishing only the number and the script is the established norm and is
@@ -182,6 +237,283 @@ obtainable now and should be published with its status stated. A commercially
 clean solubility head is a different task, and it is the same task as removing
 the eSOL share-alike -- retraining on data whose terms are known. Those two
 should be done together or not at all.
+
+## The harness
+
+`scripts/bench_burial.py` is the accessibility half, and it follows
+`validate_caid.py`: deliberately Python, deliberately sharing no code with the
+Rust that produces the predictions, because a checker written in the same
+language against the same types mostly checks that the code equals itself.
+
+    python scripts/bench_burial.py inspect  CB513_HHblits.npz
+    python scripts/bench_burial.py prepare  CB513_HHblits.npz outdir/
+    python scripts/bench_burial.py score    outdir/reference.csv predictions.csv --set CB513
+
+`prepare` turns a NetSurfP-2.0 archive into a FASTA to predict on and a
+reference table; `score` compares a `predict --task burial --format csv` run
+against it. It downloads nothing and vendors nothing: the archive is fetched
+by hand and only numbers come back.
+
+### Why it scores against their accessibility, not ours
+
+This is the design decision the licence reading forced, and it is the opposite
+of what this page first proposed. The NetSurfP-3.0 paper states its metric --
+"For relative surface accessibility (RSA), we calculated the Pearson
+correlation coefficient (PCC)" -- and gives the figures to beat. It does
+**not** state which table of maximum accessible area normalises its ground
+truth, which program computed the absolute areas, or whether they were
+computed on the isolated chain or in a complex. All three move an RSA number.
+
+So a ground truth recomputed here could not be distinguished from a worse
+model, and the first plan on this page -- recompute everything, compare to
+their published figure -- would have produced a number that looked like a
+result and meant nothing. Scoring against the accessibility values in their
+own archive bakes their conventions into the reference and makes the
+comparison like for like. The recomputed arm stays, as a second reference in
+the same shape, and **the gap between the two numbers is the result worth
+publishing**, because it measures how much of a comparison is convention
+rather than skill, and nobody else reports it.
+
+### Two things it will not do
+
+**Guess.** The feature indices come from DTU's own dataset description and
+have not been checked against a real archive, because none has been
+downloaded. Every assumption is asserted at runtime and the script refuses
+rather than return a number: a one-hot block that is not where it should be,
+padding inside a sequence, a mask that is not 0/1, an accessibility column on
+an absolute rather than relative scale, a residue that disagrees between
+reference and prediction, an evaluated residue with no prediction, and a
+constant input that would otherwise report a correlation of zero. All seven
+refusals are exercised; the arithmetic is checked against numpy and against
+hand-worked cases by `self-test`.
+
+**Report one number.** It prints Pearson beside Spearman, because the
+published figures are Pearson and this project's model cards are Spearman, and
+quoting one against the other would flatter or damn the head for no reason. It
+prints pooled and per-target averages both, because the paper does not say
+which of those its figure is.
+
+### What the archive turned out to contain
+
+`CB513_HHblits.npz` was downloaded from DTU (23,006,934 bytes, sha256
+`88908e2d…c6d2e2`) into `datasets/cache/`, which is ignored by git: fetched,
+not vendored. It is 513 targets by 874 positions by 68 features, and
+`check-layout` now asserts all of the following against it rather than
+trusting the dataset description:
+
+- **Column 50 is the valid-position mask**, 144,360 residues over 513 targets,
+  and padding is always trailing. The first attempt inferred length from the
+  one-hot block and refused on the first target, correctly: CB513 contains
+  positions inside a sequence with no one-hot bit at all, which are
+  non-standard residues rather than padding. They are now read as `X`.
+- **Column 52 is the evaluation mask**, 84,336 residues -- which is the CB513
+  size usually quoted, so the mask is the right column. **Two of the 513
+  targets (`1rsy-A`, `2alp-A`) are masked out entirely.** An earlier version
+  treated an all-zero mask as "no mask, so score everything" and silently put
+  350 excluded residues back. Whether a mask means anything is a property of
+  the archive, not of one target, and it is now decided that way.
+- **Their relative accessibility is `clip(ASA / max, 1.0)`**, exactly: below
+  the cap the identity holds to 1e-9, and all 1,785 residues above it are
+  stored as exactly 1.0. This project's own accessibility is not clipped and
+  reaches about 1.2.
+- **Column 67 carries the per-residue maximum that normalises it**, one
+  distinct value per residue type.
+
+That last point is the useful one. **The normalisation table the paper does
+not state is recoverable from the archive**, and it is *not* the Tien et al.
+(2013) theoretical table this project uses. It is smaller throughout and
+unevenly so -- the ratio runs from 0.747 for aspartate to 0.939 for isoleucine,
+averaging 0.831 -- so the two conventions disagree in a residue-dependent way
+that no single scale factor undoes.
+
+This settles the question that shaped the harness. A figure computed against a
+recomputed ground truth could not have been compared with the published one,
+and now there is a measurement of why rather than an argument about it. It
+also gives a cleaner second arm than the original plan: `--convention tien`
+renormalises *their* absolute areas by *our* maxima, which isolates the
+convention exactly -- same areas, same chain, same program, different divisor --
+where recomputing from coordinates would have confounded the convention with
+the DSSP version and the chain context at the same time. Recomputing from
+coordinates remains worth doing as a third arm, for what it isolates in turn.
+
+## The result, on all three sets
+
+Scored against NetSurfP's own accessibility values. Pearson, because that is
+what their Table 2 reports.
+
+| Set | Targets | Residues | This head (pooled) | NetSurfP-2.0 | NetSurfP-3.0 | Gap |
+|---|---|---|---|---|---|---|
+| CB513 | 511 | 84,336 | **0.739** | 0.791 | 0.793 | −0.05 |
+| TS115 | 115 | 29,704 | **0.574** | 0.771 | 0.776 | −0.20 |
+| CASP12 | 21 | 7,256 | **0.416** | 0.728 | 0.707 | −0.31 |
+
+Per target rather than pooled: 0.720, 0.531 and 0.410. Pooled Spearman: 0.757,
+0.549 and 0.356.
+
+**The number is not the result. The spread is.** Had only CB513 been run, this
+page would have reported a head 0.05 off the state of the art, which is a
+respectable finding and would have been misleading. The gap widens from 0.05 to
+0.20 to 0.31 across the three sets, and NetSurfP's own figures barely move
+across the same three (0.791, 0.771, 0.728). Whatever makes the later sets
+harder costs this head about five times what it costs them.
+
+### What does not explain it
+
+- **Length.** CB513 averages 282 residues and TS115 averages 258 -- TS115 is
+  the *shorter* set, and it scores 0.16 worse.
+- **Windowing past the embedder's 1024-residue limit.** It touches one target
+  in TS115 and one in CASP12, and none at all in CB513.
+- **Chain context or complex membership.** CB513 has *more* chains that are
+  not chain A (40%) than TS115 (13%) or CASP12 (29%).
+- **The normalisation convention.** Renormalising by the Tien maxima moves
+  CB513 by 0.0007, TS115 by 0.0002 and CASP12 by 0.012.
+
+### What does not explain it either: relatedness to the training data
+
+Two explanations were offered for the spread before it was measured properly:
+training leakage, then a domain-of-applicability limit phrased as "competent on
+the kind of protein CATH classifies". **Both are now ruled out**, and the second
+by the cleanest test available.
+
+`mmseqs` release `20-ae60e` was installed and each set searched against all
+123,251 CATH 4.4 S100 domain sequences, at the same `--min-seq-id 0.3 -c 0.8`
+the burial build clustered with. The CATH files were checksum-verified against
+`sources.lock`, so these are the bytes the training pipeline used.
+
+| Set | Targets | With a CATH relative | Median relatives | Upper bound on targets with a *training* relative |
+|---|---|---|---|---|
+| CB513 | 511 | 55.4% | 11 | 9.5% |
+| TS115 | 115 | 27.8% | 1 | 0.7% |
+| CASP12 | 21 | **0.0%** | 0 | 0.0% |
+
+Not one of CASP12's 21 targets has a single relative at 30% identity and 80%
+coverage anywhere in CATH. The last column treats every relative as
+independently drawable from the 939 domains the build kept, which over-states
+it, because relatives share a 30% cluster and the build sampled within
+clusters.
+
+So far this supports the applicability story. **The ablation destroys it.**
+Scoring CB513 over only the 228 targets with *no* CATH relative at all -- 37,657
+residues -- gives **0.7425 Pearson against 0.7391 for the full set**. Removing
+every target related to the training universe does not lower the score. It
+raises it, slightly.
+
+Relatedness to the training data therefore explains none of CB513's advantage,
+and the leakage bound above, though real, is not doing the work either. Both
+readings are withdrawn.
+
+### The profile hypothesis, tested and refuted
+
+The archives carry the HHblits profiles themselves, at columns 20:40, which sum
+to exactly 1.000 at every valid position. That allows the hypothesis to be
+tested directly rather than argued: take one trivial model -- Kyte-Doolittle
+hydrophobicity, no training, no parameters -- and give it the single sequence in
+one arm and the alignment profile in the other. Any difference is attributable
+to the representation alone.
+
+| Set | Single sequence | Profile | Profile's gain | Alignment depth (cols 47:50) |
+|---|---|---|---|---|
+| CB513 | −0.410 | −0.467 | 0.057 | 0.585, 0.416 |
+| TS115 | −0.388 | −0.436 | 0.048 | 0.620, 0.457 |
+| CASP12 | −0.293 | −0.329 | 0.037 | 0.689, 0.489 |
+
+The hypothesis predicted the profile's advantage would *grow* on the sets with
+fewer homologues. It shrinks, from 0.057 to 0.037. And the premise was wrong
+too: CASP12's alignment depth is not lower than CB513's, it is slightly
+*higher*. Those targets have plenty of sequence homologues -- HHblits searches
+databases orders of magnitude larger than CATH -- what they lack is a CATH
+structural relative. **The profile hypothesis is refuted.**
+
+### What the baseline did reveal
+
+The trivial model is the useful part of that experiment, because it has no
+capacity to overfit, no training data and no representation to blame.
+
+| | CB513 | TS115 | CASP12 | Retained |
+|---|---|---|---|---|
+| Trivial hydrophobicity | 0.410 | 0.388 | 0.293 | **71.5%** |
+| This head | 0.739 | 0.574 | 0.416 | **56.3%** |
+| NetSurfP-2.0 | 0.791 | 0.771 | 0.728 | **92.0%** |
+
+Two things follow, and together they are the conclusion of this investigation.
+
+**Part of the spread is intrinsic to the sets.** A hydrophobicity lookup table
+loses 28.5% of its correlation from CB513 to CASP12. Nothing about that is a
+modelling failure; accessibility on those targets is simply less predictable
+from sequence composition for anything. So the spread was never entirely
+pathology, which is worth knowing before reading the rest.
+
+**But this head loses more than intrinsic difficulty accounts for, and
+NetSurfP loses less.** Expressed as lift over the trivial baseline, this head
+goes from 1.80x on CB513 to 1.42x on CASP12, while NetSurfP goes from 1.93x to
+**2.48x**. As the problem gets harder, NetSurfP extracts progressively more
+than hydrophobicity alone, and this head extracts progressively less.
+
+**So the honest characterisation is that this head adds least where it is
+needed most.** On the easy set it is close to the state of the art; on the hard
+set it is closer to a lookup table than to NetSurfP. That is a statement about
+the head, not about the benchmark, and it is the first one in this
+investigation that survives its own test.
+
+### What it points at, and what it rules out as a fix
+
+It does not point at the input representation, since profiles were just
+refuted. It points at capacity and training breadth: this is a small network on
+*frozen* ESM-2 embeddings fitted to 939 CATH domains, where NetSurfP-2.0 was
+trained end to end on 10,337 proteins. A frozen representation can only expose
+what it already encodes, and 939 domains is thin coverage of fold space.
+
+That makes the candidate remedies, in order: more training data and broader
+fold coverage; unfreezing the embedder or taking a larger one; and a target
+definition closer to the one being evaluated. Adding profile features, which
+would have been the obvious move an hour ago, is now the one option the
+evidence argues against.
+
+## The intervals, checked against data from outside for the first time
+
+A correlation is read by somebody assessing a method. An interval is read by
+somebody about to act on one number, so it is the figure that can do real
+damage if it is wrong. The burial head ships split-conformal intervals whose
+coverage was measured on a held-out split drawn from the same pool as its
+training data, and until now that is the only place they had been measured.
+
+| Nominal | Half-width | Held out | CB513 | TS115 | CASP12 | Width needed on CASP12 |
+|---|---|---|---|---|---|---|
+| 0.50 | ±0.0722 | 0.433 | 0.396 | 0.348 | 0.299 | ±0.1523 |
+| 0.80 | ±0.1700 | 0.760 | 0.664 | 0.598 | 0.533 | ±0.3500 |
+| 0.90 | ±0.2366 | 0.875 | 0.781 | 0.714 | **0.654** | **±0.4473** |
+
+Mean absolute error moves the same way: 0.1154 held out, then 0.1476 (+28%),
+0.1748 (+51%) and 0.1982 (+72%).
+
+**A band labelled 90% delivers 65% on a protein from outside the training
+pool.** Reaching 90% on CASP12 would need ±0.447 on a 0 to 1 scale, which is
+most of the range — the honest reading being that the head knows very little
+about a novel protein's accessibility and the current band hides it.
+
+Two things make this worse than the correlation gap. The intervals were fitted
+by conformal prediction, which carries a guarantee *conditional on
+exchangeability*, and the model card already notes the splits are deliberately
+not exchangeable because they are clustered by sequence identity. The
+measurements above show what that costs once the test data comes from somewhere
+else entirely. And the project's own documentation tells users to act on these
+bands — "read the stability row before acting on a ddG" — which is the right
+instruction and makes the number's accuracy load-bearing.
+
+Reproduce with `scripts/bench_burial.py coverage <reference> <predictions>
+<metadata>`.
+
+### What is still unrun
+
+TS115 and CASP12, which are two more `prepare` runs against archives on the
+same DTU page and would turn one figure into three. The third arm that
+recomputes accessibility from coordinates. And the overlap check above, which
+is the one that decides whether any of this is quotable.
+
+Verified: the arithmetic against numpy, the masking, the alignment checks, all
+refusals against synthetic archives, every layout fact against the real
+archive, and the installation that produced the predictions (`selftest`, 18
+passed). The run took 4m27s on CPU for 511 sequences.
 
 ## What done looks like
 

@@ -35,6 +35,143 @@ communication rather than a licensed release. A research figure is available
 now. A commercially clean solubility head means retraining on data whose terms
 are known, which is the same task as removing the eSOL share-alike.
 
+### Added — external figures for the burial head on three sets, and a warning
+
+`scripts/bench_burial.py` prepares a NetSurfP-2.0 test archive and scores a
+burial run against it, following `validate_caid.py` in being deliberately
+Python and sharing no code with the Rust it checks.
+
+It scores against *their* accessibility values rather than ours, which is the
+opposite of what the plan first said. The NetSurfP-3.0 paper states its metric
+is Pearson but states neither the maximum-area table that normalises its
+ground truth, nor the program that computed the areas, nor whether they were
+computed on an isolated chain. All three move the number, so a recomputed
+ground truth could not be told apart from a worse model. The recomputed arm
+remains as a second reference, and the gap between the two is the figure worth
+publishing.
+
+It prints Pearson beside Spearman, since the published figures are the former
+and this project's cards are the latter. It refuses rather than returning a
+number it cannot stand behind, in seven places, all exercised against
+synthetic archives. `self-test` checks the arithmetic against numpy.
+
+Against NetSurfP's own accessibility values, Pearson: **0.739 on CB513, 0.574
+on TS115, 0.416 on CASP12**, where NetSurfP-2.0 reports 0.791, 0.771 and
+0.728. The gap widens from 0.05 to 0.20 to 0.31 while their own figures hardly
+move.
+
+**The spread is the finding, not the numbers.** Had only CB513 been run this
+entry would have claimed a head 0.05 off the state of the art. Length does not
+explain the spread — TS115 is the shorter set and scores 0.16 worse — and
+neither does windowing, chain context, or the normalisation convention. Relatedness
+to the training data was then tested directly and **does not explain it**.
+
+`mmseqs` was installed and each set searched against all 123,251 CATH 4.4 S100
+domain sequences — the pool the training domains came from, checksum-verified
+against `sources.lock` — at the same thresholds the build clustered with. The
+share of targets with a relative tracks the scores (55.4%, 27.8%, 0.0%), but
+scoring CB513 over only the 228 targets with *no* relative gives 0.7425 against
+0.7391 for the full set. Removing every related target does not lower the score.
+Contamination is separately bounded at 9.5% of CB513 targets and 0% of CASP12's.
+
+The architectural explanation that replaced them — that NetSurfP's HHblits
+profiles carry what a single-sequence embedding lacks — was then tested with the
+profiles in the archives themselves, and is **refuted**: giving one trivial
+model a profile instead of a single sequence helps *less* on the harder sets
+(0.057, 0.048, 0.037), and CASP12's alignment depth is slightly higher than
+CB513's, not lower.
+
+**What the same baseline did establish.** A Kyte-Doolittle lookup with no
+training scores 0.410, 0.388 and 0.293, so part of the spread is intrinsic to
+the sets. But from CB513 to CASP12 that baseline retains 71.5%, NetSurfP-2.0
+retains 92.0%, and this head retains 56.3%. As lift over the baseline this head
+falls from 1.80x to 1.42x while NetSurfP rises from 1.93x to 2.48x.
+
+**This head adds least where it is needed most** — near the state of the art on
+the easy set, nearer a lookup table than NetSurfP on the hard one. That points
+at capacity and training breadth, 939 CATH domains on a frozen embedder against
+NetSurfP's 10,337 proteins trained end to end, and specifically rules out
+adding profile features as the remedy.
+
+**This changes how the held-out figures on the model cards should be read.**
+Held-out Spearman for burial is 0.737; on CASP12 it is 0.356. On this evidence
+a split drawn from the training pool overstates generalisation by roughly a
+factor of two, and VALIDATION.md now quotes the CASP12 figure as the honest
+one. It is also the first hard evidence for something this project had only
+asserted: without out-of-domain detection, a head returns confident numbers on
+inputs it should not be trusted on, and the drop is invisible from inside its
+own splits.
+
+The figures are unaffected by any of this, which is the part that matters for
+anyone quoting them. What changed is that the reason they differ is now an open
+question with six candidates eliminated, rather than a story.
+
+### Changed — the burial intervals are optimistic out of domain, measurably
+
+The head's split-conformal intervals had only ever been measured on a held-out
+split drawn from the same pool as its training data. Against the three NetSurfP
+sets, the 90% band covers 0.781 on CB513, 0.714 on TS115 and **0.654** on
+CASP12, where the card claimed 0.875. Mean absolute error rises from 0.1154 to
+0.1982, 72% worse. Reaching 90% on CASP12 would need ±0.447 rather than ±0.237,
+which on a 0 to 1 scale is most of the range.
+
+This matters more than the correlation gap. A correlation is read by somebody
+assessing a method; an interval is read by somebody about to act on a single
+number, and this project's documentation rightly tells them to. VALIDATION.md
+and the model card now say the bands hold for proteins resembling the training
+pool and are optimistic by roughly a quarter of their nominal coverage
+otherwise.
+
+### Added — what a held-out figure is worth, measured across the heads
+
+Three of the four heads now have an external figure, so the held-out numbers
+can be checked against what they predicted. Disorder retains 106.5% of its
+held-out AUROC on CAID3, stability 66% of its Spearman on ProteinGym, and
+burial 48% on CASP12. **Held-out figures are unreliable in both directions**,
+not uniformly optimistic — a reader treating them as conservative would be
+wrong about disorder and badly wrong about burial.
+
+### Fixed — split sizes were reported as rows, which are not the sample size
+
+Every split was quoted as a row count. Stability's test split reads as
+n = 36,369, and those rows are substitutions drawn from **24 distinct
+proteins**; its 314,716 training rows come from 123. For a figure about a
+protein the head has not seen, the protein count is the sample size. All four
+model cards now give rows and groups, and VALIDATION.md explains why the
+distinction matters.
+
+The group counts also line up with the burial conclusion reached from a
+different direction: 2,031 independent training proteins generalises, 751 does
+not, and 123 proteins behind a large row count sits between them.
+
+### Added — a solubility benchmark harness, and the reason there is no figure yet
+
+`scripts/bench_solubility.py` scores the head against the DeepSol independent
+test set, with its own self-test and four exercised refusal paths. The data is
+fetched and verified; the scoring run was still going when this was written, so
+**no figure is reported yet.**
+
+Finding this data was most of the work. Of the three candidate sources, PEER's
+S3 bucket now answers `NoSuchBucket` and SoluProt's archives answer 404 — both
+had readable terms earlier the same day, so it is the files that are gone, not
+the permissions. Only DeepSol's Zenodo deposit is live, reachable by DOI rather
+than by the project's own URLs. The terms table now carries an availability
+column, and the case for fetch-and-rebuild no longer rests on licensing alone.
+
+### Fixed — the solubility head's hard length ceiling was undocumented
+
+Proteins longer than 1024 residues cannot be scored by this head at all. It
+pools over a single embedding pass and has no windowed equivalent, so unlike the
+disorder and burial heads it refuses rather than covering a long sequence in
+windows. The refusal is correct and the exit status says the input needs fixing,
+but the card never mentioned it while both other cards document their windowing.
+On the DeepSol test set it excludes 19 of 1,999 sequences.
+
+### Fixed — a burial script that only ran on one machine
+
+`scripts/check_burial_labels.py` documented a path argument and then ignored
+it, reading a hard-coded absolute path into a worktree that no longer exists.
+
 ### Changed — the UI development server, which is not a fix
 
 `cargo tauri dev` now runs `cargo run -p xtask -- dev-ui` instead of

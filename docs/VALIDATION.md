@@ -23,9 +23,44 @@ never fine-tuned, so each head is a few hundred kilobytes of weights over a
 | Head | Predicts | Honest out-of-domain performance |
 |---|---|---|
 | `disorder` | per-residue intrinsic disorder | AUROC 0.941 on CAID3 Disorder-PDB |
-| `burial` | per-residue relative solvent accessibility | see model card |
+| `burial` | per-residue relative solvent accessibility | Pearson 0.416 on CASP12 |
 | `solubility` | whole-protein solubility, *E. coli* cell-free | see model card |
 | `stability` | ΔΔG for a named point substitution | ~0.44 Spearman out of domain |
+
+Burial now has external figures on three sets, and the spread between them
+matters more than any one of them. Against NetSurfP's own accessibility
+values: **0.739 Pearson on CB513, 0.574 on TS115, 0.416 on CASP12**, where
+NetSurfP-2.0 reports 0.791, 0.771 and 0.728. The gap widens from 0.05 to 0.20
+to 0.31 while theirs barely moves.
+
+The table above quotes the CASP12 figure rather than the CB513 one, because
+CASP12 is the set with the least chance of sharing ancestry with the training
+domains and is therefore the most defensible estimate of what this head does
+on a protein nobody has seen before. Note what that implies about the
+**held-out** figures elsewhere on this page: held-out Spearman is 0.737, and
+on CASP12 it is 0.356. A split drawn from the training pool and clustered
+against it bounds identity without removing shared ancestry, and on this
+evidence it overstates generalisation by roughly a factor of two.
+
+**The spread is not a dirty test set, and that was tested rather than
+assumed.** Searching all three sets against the 123,251 CATH domain sequences
+the training data was drawn from, at the clustering thresholds the build used,
+55.4% of CB513's targets have a relative, 27.8% of TS115's, and none at all of
+CASP12's. But scoring CB513 over only the 228 targets with *no* relative gives
+0.7425 against 0.7391 for the whole set — removing every related target does
+not lower the score.
+
+Set against a trivial hydrophobicity lookup, which scores 0.410, 0.388 and
+0.293 on the three sets, part of the spread is intrinsic — those targets are
+less predictable from sequence for anything. But from CB513 to CASP12 the
+trivial baseline retains 71.5% of its correlation, NetSurfP-2.0 retains 92.0%,
+and this head retains **56.3%**. As lift over that baseline this head falls
+from 1.80x to 1.42x while NetSurfP rises to 2.48x.
+
+**This head adds least where it is needed most**, which points at capacity and
+training breadth — 939 training domains on a frozen embedder — rather than at
+the benchmark. Adding alignment profiles is ruled out as the fix, and the
+working is in [BENCHMARKS.md](BENCHMARKS.md).
 
 The stability figure is the one to read carefully. 0.44 Spearman makes it a
 ranking signal for prioritising constructs, not a measurement of ΔΔG. Each
@@ -201,6 +236,12 @@ held-out one:
 | solubility | ±38.9 percentage points | 91.1% | 18.8 pp |
 | burial | ±0.237 RSA | 87.5% | 0.115 RSA |
 
+**Every coverage figure in that column was measured on a held-out split drawn
+from the same pool as the training data.** For burial, which is the one head
+since checked against data from elsewhere, the 90% band covers 65.4% on CASP12
+rather than 87.5%. Read the column as an in-domain figure and see the
+out-of-domain measurements below before quoting any of it.
+
 Read the stability row before acting on a ddG. A predicted −0.78 kcal/mol
 comes with an interval of −2.11 to +0.55, which **spans zero**: at 90%
 confidence that head cannot tell you whether the mutation is destabilising at
@@ -222,6 +263,34 @@ be. That is the right way to build the splits and it costs the guarantee its
 exactness. Burial achieves 87.5% where 90% was asked for, 76.0% where 80% was,
 and 43.3% where 50% was — short at every level.
 
+**Coverage was measured in domain, and out of domain it collapses.** Every
+figure above comes from a held-out split drawn from the same pool as the
+training data. Running the burial intervals against the three NetSurfP sets —
+the first time they have been checked against data from elsewhere — gives this:
+
+| Nominal | Half-width | Held out | CB513 | TS115 | CASP12 |
+|---|---|---|---|---|---|
+| 0.50 | ±0.0722 | 0.433 | 0.396 | 0.348 | 0.299 |
+| 0.80 | ±0.1700 | 0.760 | 0.664 | 0.598 | 0.533 |
+| 0.90 | ±0.2366 | 0.875 | 0.781 | 0.714 | **0.654** |
+
+Mean absolute error rises with it: 0.1154 held out, then 0.1476, 0.1748 and
+0.1982, the last being 72% worse than the figure this page quotes.
+
+**So a band labelled 90% delivers 65% on a protein from outside.** To reach 90%
+on CASP12 the half-width would have to be **±0.447** rather than ±0.237 — on a
+0 to 1 scale that is most of the range, which is the head saying, accurately,
+that it knows very little about a novel protein's accessibility.
+
+This is the practical form of the gap described under the external benchmarks
+above, and it is worse than that gap looks, because a correlation is read by
+somebody assessing a method while an interval is read by somebody about to act
+on a single number. Treat every interval on this page as holding for proteins
+resembling the training pool and as optimistic by roughly a quarter of its
+nominal coverage otherwise. Reproduce with
+`scripts/bench_burial.py coverage`; the method is in
+[BENCHMARKS.md](BENCHMARKS.md).
+
 **Coverage is also marginal, not conditional.** The half-width is constant, so
 the interval is wider than needed where the head is reliable and narrower than
 needed where it is not. For burial at the 90% level, coverage runs from 96.8%
@@ -238,6 +307,52 @@ source, and it is in `datasets/cards/stability/manifest.json`. Residuals from
 one wild-type protein are correlated, so each quantile rests on something
 nearer 18 independent observations than 37,983, and coverage on a protein
 unlike those 18 may be worse than the table says.
+
+## What is a held-out figure actually worth?
+
+Every headline number on this page comes from a held-out split. Three of the
+four heads have since been scored against data from outside, which makes it
+possible to ask what the held-out figure predicted.
+
+| Head | Independent training proteins | Held out | External | Retained |
+|---|---|---|---|---|
+| disorder | 2,031 | AUROC 0.883 | **0.941** (CAID3, 99,239 items) | 106.5% |
+| stability | **123** | Spearman 0.674 | 0.442 (ProteinGym, 4 assays) | 66% |
+| burial | 751 | Spearman 0.737 | 0.356 (CASP12) | **48%** |
+| solubility | 2,144 | — | none | not measurable |
+
+**Held-out figures are unreliable in both directions, not uniformly
+optimistic.** Disorder scores *higher* on an external set than on its own
+held-out split; burial keeps less than half. A reader who assumed the held-out
+column was a conservative estimate would be wrong about disorder, and badly
+wrong about burial in the other direction.
+
+Two qualifications belong with that table before anyone quotes it. CAID3's
+PDB-derived target definition is not the same as the one disorder was held out
+against, and an easier target can raise a score without any improvement in
+generalisation, so 106.5% is not evidence that disorder generalises *better*
+than it validates. And ProteinGym's assays measure variant abundance rather than
+ΔΔG, so stability's 66% compares two different quantities and is indicative at
+best.
+
+**The first column is the one that is missing everywhere else in this
+project.** Split sizes are reported as rows: stability's test split is quoted
+as n = 36,369, which reads as a large sample, and those rows come from 24
+distinct proteins. Its 314,716 training rows come from 123. For a figure
+describing how a head behaves on a protein it has not seen, the protein count
+is the sample size and the row count is not, and until now only the row count
+appeared. The model cards now give both.
+
+This also supports what the burial investigation concluded from a different
+direction. Burial's collapse was traced to capacity and training breadth rather
+than to input features or a dirty test set, and across heads the pattern holds:
+the head trained on 2,031 independent proteins generalises, the one trained on
+751 does not, and the one whose enormous row count rests on 123 proteins sits
+between them. [BENCHMARKS.md](BENCHMARKS.md) has the working.
+
+**Solubility has no external measurement at all**, so nothing above applies to
+it in either direction. Its held-out figures should be read as unvalidated
+rather than as good or bad.
 
 ## Should I trust every residue equally?
 

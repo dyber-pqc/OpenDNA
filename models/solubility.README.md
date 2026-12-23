@@ -61,6 +61,10 @@ Baseline: Predicting the training-set mean for every protein.
 
 Validation chose the epoch that was kept (epoch 35 of 45 run). The test split was evaluated once, afterwards. Splits come from the dataset builder, which clusters by sequence identity so near-identical proteins cannot appear on both sides.
 
+Train 2,501 proteins from 2,144 groups; validation 313 from 284; test 313 from 255.
+
+**The row count is not the sample size.** 2,144 independent training groups is reasonable coverage, but this head has no external benchmark at all, so nothing confirms it.
+
 ### Against published benchmarks
 
 None. The external benchmarks for this task come from sources whose terms do not permit redistribution, or from services that have been retired, so there is no set this head can be scored on alongside other published methods. The figures above are therefore not evidence of where it stands relative to the field — only of how it does on data drawn the way its training data was drawn.
@@ -103,6 +107,7 @@ Both commands take `--datasets <dir>` if the dataset is not at the default `../d
 - Trained on E. coli cell-free expression measurements. Solubility in other hosts, or under different expression conditions, is a different quantity.
 - Sequences are UniProtKB canonical sequences, not the exact expressed constructs; tags and truncations in the real experiments are not represented.
 - A few thousand proteins is a small training set. Treat the output as a ranking signal for prioritising constructs, not as a predicted assay value.
+- **Proteins longer than 1024 residues cannot be scored at all.** This head pools over a single embedding pass and has no windowed equivalent, so unlike the disorder and burial heads it refuses rather than covering a long sequence in overlapping windows. The refusal is deliberate and the exit status says the input needs fixing, but it means any set containing long proteins can only be scored in part: on the DeepSol independent test set it excluded 19 of 1,999 sequences, 1.0%.
 
 ## Intended use
 
