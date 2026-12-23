@@ -992,14 +992,32 @@ feature.</p>
   that layout</strong>, verified against all 319 CAID3 Disorder-PDB targets, so the
   output side of the contract is done; see
   <a href="../crates/opendna-cli/CAID.md">CAID.md</a>.</p>
-<p>What remains is the container itself. CI builds an image, but it was built
-  around the CLI rather than around CAID's harness contract, and nobody has
-  run it against that contract: how the harness passes the input and output
-  paths, whether it runs with no network, and whether the 600 MB ESM-2
-  embedding model and the 3.4 MB heads are baked in rather than fetched. Their
-  harness also records per-sequence execution time, which nothing here
-  reports. Those are the open items, plus registration and an email to
-  <code>caid@idpcentral.org</code>. None of it can be done retroactively for round 4.
+<p><strong>The submission container now exists</strong>: <code>caid/Dockerfile</code> and
+  <code>caid/entrypoint.sh</code>, built and exercised by the <code>CAID container</code> job on
+  every commit. It takes the input FASTA and the output directory as
+  arguments, runs with <code>--network none</code>, carries no certificate roots at all,
+  caps its threads, and writes <code>disorder/&lt;accession&gt;.caid</code> plus the
+  <code>timings.csv</code> their guidelines put on the software rather than on their
+  harness. Their actual developer guidelines were read rather than inferred,
+  and two things this roadmap previously said were wrong: the embedding model
+  must be kept <em>out</em> of the image, not baked into it, and the timing file is
+  ours to write.</p>
+<p>Three things still stand between that image and an entry:</p>
+<ol>
+<li><strong>It has never produced a prediction.</strong> CI has no weights -- they are
+     published separately -- so what CI proves is that the image builds, the
+     entrypoint runs and every refusal fires with the right exit code. The
+     prediction path is verified outside the container over all 319 CAID3
+     targets, which is the same binary and the same arguments, but that is not
+     the same as having run the thing being submitted. A single run on a
+     machine holding the weights closes this, and no code.</li>
+<li><strong>Precomputed embeddings are not read.</strong> CAID would rather hand the
+     software a <code>.npy</code> or <code>.h5</code> of language-model embeddings than mount a
+     model for it. Nothing here reads one, so they would have to mount 568 MB
+     on our behalf -- allowed, but the second choice.</li>
+<li><strong>Registration</strong>, and an email to <code>caid@idpcentral.org</code>.</li>
+</ol>
+<p>None of it can be done retroactively for round 4.
 - <strong>Out-of-domain detection.</strong> The disorder head's confidence predicts error,
   which is not the same thing: a sequence from a family it never saw can still
   produce a confident wrong answer. The one proxy tried here — whether a
