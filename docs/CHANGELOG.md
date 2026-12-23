@@ -34,6 +34,63 @@ and the 600 MB embedding model would have to be inside it. See
 fourth column uses the head's calibrated threshold of 0.34 while their
 three-column path would derive a call at 0.5, so the two disagree on purpose.
 
+### Added — the CAID submission container
+
+`caid/Dockerfile` and `caid/entrypoint.sh` implement the interface CAID's
+harness calls:
+
+```bash
+docker run --rm --network none \
+    -v "$PWD/in:/in:ro" -v "$PWD/out:/out" \
+    -v /srv/esm2_t30_150M_UR50D:/embedder:ro \
+    opendna-caid /in/targets.fasta /out
+```
+
+Input and output are arguments, nothing is hard-coded, the run has no network
+and the image carries no certificate roots. It writes
+`disorder/<accession>.caid`, `timings.csv` and `provenance.txt`, and nothing
+else. A refusal writes nothing at all.
+
+The `CAID container` job builds it and checks every refusal on every commit:
+no arguments, one argument, an input that is not there, an embedding model
+that is not mounted, and weights that are not baked in — exits 2, 2, 4, 3 and
+3, the same contract the binary follows. CI has no weights, so the image it
+builds cannot predict and is not asked to; the prediction path is verified
+outside the container over all 319 CAID3 targets.
+
+`predict --timings <file>` writes the `timings.csv` CAID requires, one row of
+milliseconds per target. Asking for it turns batching off: a batch's time
+belongs to no single sequence in it, and dividing shared work would put a
+fabricated number in a file whose whole purpose is to report a measured one.
+Each target is therefore embedded and scored alone, which is slower and true.
+Over all 319 CAID3 Disorder-PDB targets at 8 threads that came to 426.7 s,
+median 0.70 s a target, slowest 14.0 s -- against CAID's limit of six hours
+for a single sequence. A timed run is not byte-identical to a batched one,
+for the padding reason `--batch-tokens` already documents: 3 residues of
+160,422 differ by 0.001, and no binary call changes.
+
+`--threads N` caps the CPU maths, for CAID's 24-thread rule and for any
+scheduler that granted fewer cores than `nproc` reports. It changes the speed
+and not the answer: six 400-residue sequences at 1, 2 and 8 threads took
+13.9 s, 8.8 s and 4.6 s here and produced byte-identical output.
+
+### Fixed — two things this repository said about CAID that were wrong
+
+Their developer guidelines were read directly rather than inferred. Both
+errors would have produced an image the organisers reject:
+
+- `CAID.md` and the roadmap said the 600 MB ESM-2 model "must also be inside
+  the image". They ask for the opposite — "do not include the model or its
+  weights inside the container" — and either mount it or precompute the
+  embeddings. The image now expects it mounted, at a path the submission form
+  has to name.
+- Both said per-sequence timing was the harness's to record and not ours.
+  Their guidelines put it on the software: "The software has to create the
+  `timings.csv` file."
+
+Ambiguous residues were listed as something to confirm. They are confirmed, by
+running them: `B Z J U O X` all score and none crashes.
+
 ### Fixed — publishing a head whose repository did not exist yet
 
 `scripts/publish_hf.py --upload` assumed all nine Hugging Face repositories

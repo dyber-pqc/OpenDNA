@@ -12,8 +12,22 @@ pipelines
 docs
 paper
 models
+# ...except the trained heads themselves, which caid/Dockerfile bakes in. They
+# are 3.4 MB in total. models/embedder/ stays excluded: it is the 600 MB ESM-2
+# download, and CAID asks that it be mounted rather than shipped.
+!models/*.safetensors
+!models/*.metadata.json
+!models/*.metrics.json
 models-650m
 models-burial
 scripts
 *.md
 !crates/opendna-cli/README.md
+# caid/Dockerfile puts these two inside the image, so a reader who has only the
+# container still has the licence the weights come under and the document that
+# says what the submission interface is.
+!LICENSE-MODELS.md
+!crates/opendna-cli/CAID.md
+# ...and the placeholder CI builds the CAID image from, which must exist in the
+# context or `COPY caid/no-heads/` has nothing to copy.
+!caid/no-heads/README.md

@@ -203,6 +203,27 @@ fn predict_refuses_input_it_cannot_score_honestly() {
     ]);
     check(&mut failures, 2, "--caid-dir without --format caid", code, "--format caid", &said);
 
+    // So does the timing file CAID requires: it names its rows by accession,
+    // which only the CAID writer produces.
+    let (code, said) = run_bare(&[
+        "predict",
+        "--task",
+        "disorder",
+        "--format",
+        "csv",
+        "-i",
+        plain.to_str().unwrap(),
+        "--timings",
+        base.join("timings.csv").to_str().unwrap(),
+    ]);
+    check(&mut failures, 2, "--timings without --format caid", code, "--format caid", &said);
+
+    // A thread count of zero would leave nothing to run the maths, and is
+    // caught before any model is touched rather than deadlocking later.
+    let (code, said) =
+        run_bare(&["--threads", "0", "predict", "--task", "disorder", "-i", plain.to_str().unwrap()]);
+    check(&mut failures, 2, "--threads 0", code, "at least 1", &said);
+
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

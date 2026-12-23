@@ -1,0 +1,8 @@
+# core.autocrlf is on for this checkout, which is right for a Windows working
+# tree and wrong for a file that a Linux container executes: a shell script
+# with CRLF endings fails with "bad interpreter", naming the interpreter with
+# an invisible carriage return on the end of it. These are the files that are
+# read by something other than a Windows editor, so they keep LF everywhere.
+*.sh text eol=lf
+Dockerfile text eol=lf
+caid/Dockerfile text eol=lf

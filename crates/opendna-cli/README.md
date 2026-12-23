@@ -28,7 +28,10 @@ it possible to check the two agree.
 [CAID.md](CAID.md). With no `-o`, the table goes to standard output and
 progress goes to standard error, so a pipe stays clean. `--caid-dir` writes
 the one-file-per-target layout CAID's harness reads, and needs `--format
-caid`.
+caid`; `--timings` writes the `timings.csv` a submission has to carry beside
+it, one row of milliseconds per target, which costs the batching because a
+batch's time belongs to no one sequence in it. The container that puts both in
+front of their harness is `caid/Dockerfile`.
 
 Sequences are read as written rather than validated against the twenty
 standard amino acids. Real target files contain selenocysteine, pyrrolysine

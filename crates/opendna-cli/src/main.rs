@@ -177,6 +177,23 @@ struct Cli {
     /// and what makes it possible to check that the two devices agree.
     #[arg(long, global = true, value_enum, default_value_t = Which::Auto)]
     device: Which,
+    /// How many threads the CPU maths may use. Unset leaves it to the
+    /// machine, which takes one per core.
+    ///
+    /// This sets `RAYON_NUM_THREADS`, which is what the tensor library's CPU
+    /// backend reads, before any of it starts. It is a ceiling on that pool
+    /// and not on the process: a BLAS underneath may keep its own threads,
+    /// and reading `nproc` inside a container shows the host's cores rather
+    /// than the share a scheduler granted. Where a limit is enforced from
+    /// outside -- a cgroup, a queue, CAID's 24-thread rule -- say the number
+    /// here rather than trusting the default to notice it.
+    ///
+    /// It changes the speed and not the answer. The same six 400-residue
+    /// sequences at 1, 2 and 8 threads took 13.9 s, 8.8 s and 4.6 s on the
+    /// machine this was written on and produced byte-identical output, so a
+    /// result is comparable across machines that granted different shares.
+    #[arg(long, global = true, value_name = "N")]
+    threads: Option<usize>,
     #[command(subcommand)]
     command: Command,
 }
@@ -248,6 +265,22 @@ struct PredictArgs {
     /// never sees it.
     #[arg(long)]
     caid_dir: Option<PathBuf>,
+
+    /// Write CAID's `timings.csv` here, one row of milliseconds per target.
+    ///
+    /// A CAID submission has to produce this file: their guidelines put the
+    /// obligation on the software, not on their harness. Needs `--format
+    /// caid`.
+    ///
+    /// Asking for it **turns batching off**. The fast path embeds many
+    /// sequences in one pass, which is why a 319-target run takes minutes
+    /// rather than hours, but it also means the time a batch took belongs to
+    /// no single sequence in it. Rather than divide shared work and call the
+    /// quotient a measurement, each target is embedded and scored on its own
+    /// when this is given, and the number recorded is the wall clock around
+    /// that target's own work. The run is slower and every row is true.
+    #[arg(long, value_name = "FILE")]
+    timings: Option<PathBuf>,
 }
 
 /// Settings that apply to every subcommand.
@@ -1045,6 +1078,17 @@ fn main() -> std::process::ExitCode {
 
 fn run() -> Result<(), Failure> {
     let cli = Cli::parse();
+    // Before anything builds a thread pool, which happens on first use and
+    // reads this once.
+    if let Some(threads) = cli.threads {
+        if threads == 0 {
+            return Err(Failure {
+                fault: Fault::Usage,
+                error: anyhow!("--threads must be at least 1; 0 would leave nothing to run the maths"),
+            });
+        }
+        std::env::set_var("RAYON_NUM_THREADS", threads.to_string());
+    }
     let dir = models_dir(cli.models);
     let global = Global {
         offline: cli.offline,
@@ -1525,6 +1569,7 @@ fn refuse_impossible_requests(
     format: Format,
     checkpoint: Option<&Path>,
     caid_dir: Option<&Path>,
+    timings: Option<&Path>,
     chunk: usize,
 ) -> Result<(), Failure> {
     // Nothing installed can make this combination meaningful, so it is
@@ -1551,8 +1596,19 @@ fn refuse_impossible_requests(
             ),
         });
     }
-    // The directory layout is defined by CAID's harness, so it only means
-    // anything for the format that harness reads.
+    // Both of the next two describe a submission, and a submission is written
+    // in one format. The layout is defined by CAID's harness and the timing
+    // file names its rows by accession, so neither means anything for a
+    // format that harness does not read.
+    if timings.is_some() && format != Format::Caid {
+        return Err(Failure {
+            fault: Fault::Usage,
+            error: anyhow!(
+                "--timings writes the timings.csv a CAID submission has to carry, so it needs \
+                 --format caid."
+            ),
+        });
+    }
     if caid_dir.is_some() && format != Format::Caid {
         return Err(Failure {
             fault: Fault::Usage,
@@ -1579,11 +1635,28 @@ fn refuse_impossible_requests(
 /// [`Fault`] on the failure distinguishes the install's problems from the
 /// data's, because a caller can only act on the difference.
 fn predict(dir: &Path, global: Global, args: PredictArgs) -> Result<(), Failure> {
-    let PredictArgs { task, input, output, format, mutations, min_confidence, checkpoint, chunk, caid_dir } =
-        args;
+    let PredictArgs {
+        task,
+        input,
+        output,
+        format,
+        mutations,
+        min_confidence,
+        checkpoint,
+        chunk,
+        caid_dir,
+        timings,
+    } = args;
     let started_utc = chrono::Utc::now();
     let started = std::time::Instant::now();
-    refuse_impossible_requests(task, format, checkpoint.as_deref(), caid_dir.as_deref(), chunk)?;
+    refuse_impossible_requests(
+        task,
+        format,
+        checkpoint.as_deref(),
+        caid_dir.as_deref(),
+        timings.as_deref(),
+        chunk,
+    )?;
 
     let Request { proteins, text } = read_request(&input)?;
 
@@ -1639,7 +1712,15 @@ fn predict(dir: &Path, global: Global, args: PredictArgs) -> Result<(), Failure>
     };
 
     if format == Format::Caid {
-        let (rendered, rows) = write_caid(&ready, &proteins, budget, output.as_deref(), caid_dir.as_deref())?;
+        let (rendered, rows) = write_caid(
+            &ready,
+            &proteins,
+            budget,
+            output.as_deref(),
+            caid_dir.as_deref(),
+            timings.as_deref(),
+            started_utc,
+        )?;
         if let Some(path) = output.as_deref() {
             record(path, &rendered, rows, None)?;
         }
@@ -1777,10 +1858,34 @@ fn write_caid(
     budget: usize,
     output: Option<&Path>,
     caid_dir: Option<&Path>,
+    timings: Option<&Path>,
+    started_utc: chrono::DateTime<chrono::Utc>,
 ) -> Result<(String, usize), Failure> {
     let Prepared { heads, model, device, prov, metadata, .. } = ready;
     let threshold = disorder_threshold(metadata);
-    let predictions = disorder(proteins, heads, model, device, budget, threshold).blame(Fault::Input)?;
+    // With timings asked for, each target is embedded and scored alone so the
+    // milliseconds recorded against it are its own. See `PredictArgs::timings`.
+    let (predictions, measured) = if timings.is_some() {
+        let mut predictions = Vec::with_capacity(proteins.len());
+        let mut measured = Vec::with_capacity(proteins.len());
+        for (index, protein) in proteins.iter().enumerate() {
+            eprintln!("Timing {} ({} of {})", protein.0, index + 1, proteins.len());
+            let clock = std::time::Instant::now();
+            let one = disorder(std::slice::from_ref(protein), heads, model, device, budget, threshold)
+                .blame(Fault::Input)?;
+            let elapsed = clock.elapsed().as_millis();
+            for (header, residues) in one {
+                measured.push(caid::Timing {
+                    accession: caid::accession(&header).to_string(),
+                    milliseconds: elapsed,
+                });
+                predictions.push((header, residues));
+            }
+        }
+        (predictions, measured)
+    } else {
+        (disorder(proteins, heads, model, device, budget, threshold).blame(Fault::Input)?, Vec::new())
+    };
     let targets: Vec<(String, Vec<caid::Residue>)> = predictions
         .into_iter()
         .map(|(header, residues)| (caid::accession(&header).to_string(), residues))
@@ -1791,12 +1896,37 @@ fn write_caid(
     // with, the directory is what the harness reads, and wanting to keep the
     // first while producing the second is ordinary.
     if let Some(dir) = caid_dir {
+        // Not written by default: measuring per target costs the batching, so
+        // it is asked for rather than assumed. Forgetting it is a real way to
+        // lose a submission, so the layout that is only ever produced for a
+        // submission says so.
+        if timings.is_none() {
+            eprintln!(
+                "Note: no {} was written. A CAID submission has to carry one -- their \
+                 guidelines put that file on the software, not on their harness. Add \
+                 --timings {}/{} to produce it.",
+                caid::TIMINGS,
+                dir.display(),
+                caid::TIMINGS
+            );
+        }
         let flavour = caid::write_targets(dir, &targets, threshold)?;
         eprintln!("Wrote {} target file(s) to {}", targets.len(), flavour.display());
         let sidecar = dir.join("provenance.txt");
         std::fs::write(&sidecar, ready.prov.comment_block())
             .with_context(|| format!("writing {}", sidecar.display()))?;
         eprintln!("Wrote {}", sidecar.display());
+    }
+    if let Some(path) = timings {
+        let tool = format!(
+            "OpenDNA {} (disorder head {}, {})",
+            env!("CARGO_PKG_VERSION"),
+            prov.head_version,
+            prov.embedding_model
+        );
+        let when = started_utc.format("%a %b %e %H:%M:%S UTC %Y").to_string();
+        caid::write_timings(path, &tool, &when, &measured)?;
+        eprintln!("Wrote {} ({} target(s) timed)", path.display(), measured.len());
     }
     if output.is_some() || caid_dir.is_none() {
         write_output(output, &rendered)?;

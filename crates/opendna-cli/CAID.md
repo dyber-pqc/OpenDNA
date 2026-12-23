@@ -119,19 +119,118 @@ score a reference set with, the directory is what the harness reads, and
 wanting both is ordinary. Given neither, the document goes to standard output
 as before.
 
-Two things this does **not** yet do, and they are what stands between here and
-an entry:
+### What their guidelines actually require
 
-* **The container is not the submission container.** CI builds one, but it is
-  built around the CLI and the models, and nobody has run it against CAID's
-  harness contract — argument order, where it expects to be told the input
-  and output paths, or whether it runs with no network at all. The weights
-  are 3.4 MB and would have to be baked in rather than fetched, and the
-  ESM-2 embedding model is a 600 MB download that must also be inside the
-  image.
-* **Per-sequence timing is not reported.** The harness records it; we do not
-  yet print it, so there is no way to see before submitting whether a target
-  will be slow.
+Read from <https://caid.idpcentral.org/challenge> on 2026-12-23, under
+"Developers guidelines". Two things this document previously asserted were
+wrong, and both were wrong in the expensive direction — they would have
+produced an image the organisers reject:
+
+| Said here before | What they ask for |
+| --- | --- |
+| The 600 MB ESM-2 model "must also be inside the image" | The opposite: "do not include the model or its weights inside the container". Large models are mounted at run time, or they precompute the embeddings |
+| Per-sequence timing: "the harness records it; we do not" | "The software has to create the `timings.csv` file" — it is our obligation, not theirs |
+
+Their hard requirements, and where each is met:
+
+| Requirement | Met by |
+| --- | --- |
+| Runs on CPU, no GPU | No CUDA in `caid/Dockerfile`; the CPU is what `--device auto` finds in it |
+| Command line, no interaction | One entrypoint taking two paths |
+| Works with no internet access | `--offline`, and `--network none` in the documented run; the image carries no certificate roots at all, so there is nothing for a reader to wonder about |
+| Under 48 GB of RAM | A 150M-parameter embedder and a 3.4 MB head |
+| No more than 24 threads | `--threads`, which sets `RAYON_NUM_THREADS` before the tensor library builds its pool. `OPENDNA_THREADS` in the image, default 4 |
+| Under 6 hours for one sequence | Measured over all 319 CAID3 Disorder-PDB targets, one at a time at 8 threads: slowest 14.0 s, median 0.70 s, fastest 0.06 s |
+| Ambiguous residues must score, not crash | `B Z J U O X` all score — checked by running them, not assumed. ESM-2 has its own token for `B U Z O X`; `J` becomes `<unk>`, which is defined behaviour and not a crash |
+| One file per protein, named for the FASTA identifier | `--caid-dir`, above |
+| `timings.csv` | `--timings`, below |
+
+### The image
+
+```bash
+docker build -f caid/Dockerfile -t opendna-caid .
+docker run --rm --network none \
+    -v "$PWD/in:/in:ro" -v "$PWD/out:/out" \
+    -v /srv/esm2_t30_150M_UR50D:/embedder:ro \
+    opendna-caid /in/targets.fasta /out
+```
+
+Both paths are arguments, because their guidelines ask for no hard-coded paths.
+The embedding model is **not** in the image, as they ask: the directory holding
+it is named by `OPENDNA_EMBEDDER` and mounted read only, and it needs exactly
+the two files `opendna stage --to <dir>` writes. The submission form has to
+tell them that path — their guidelines require the documentation to state where
+additional input is mounted.
+
+What it writes, and nothing else:
+
+```text
+out/disorder/DP03818.caid
+out/provenance.txt
+out/timings.csv
+```
+
+### `timings.csv`
+
+```bash
+opendna --models models --offline predict --task disorder \
+    -i targets.fasta --format caid --caid-dir out/ --timings out/timings.csv
+```
+
+```text
+# Running OpenDNA 0.6.0-rc1 (disorder head 1.1.0, facebook/esm2_t30_150M_UR50D), started Wed Dec 23 12:15:57 UTC 2026
+sequence,milliseconds
+DP02732,6450
+DP03818,57
+```
+
+A timed run and a batched run are not byte-identical, and that is the already
+documented consequence of changing the batch: padding changes the order of
+floating-point sums. Measured across all 319 targets, batched against one at a
+time: **3 residues of 160,422 differ**, each by 0.001 in the third decimal, and
+**no binary call changes**. Worth knowing before submitting, because the file
+their harness scores is the timed one and the file you validated may be the
+batched one.
+
+Over the whole CAID3 Disorder-PDB set at 8 threads, measured rather than
+estimated: 319 targets in 426.7 s unbatched, median 0.70 s, slowest 14.0 s
+(`DP04005`, a windowed target), fastest 0.06 s. Their limit is 6 hours for one
+sequence, so there is no target here within three orders of magnitude of it.
+
+**Asking for it turns batching off.** The fast path embeds many sequences in
+one pass, which is why 319 targets take minutes; it also means the time a
+batch took belongs to no single sequence in it. Dividing shared work by the
+number of sequences and calling the quotient a measurement would be a fabricated
+number in a file whose entire purpose is to report a measured one. So each
+target is embedded and scored alone when timings are asked for. The run is
+slower and every row is true.
+
+### What is still not done
+
+* **Precomputed embeddings are not supported.** Their preferred arrangement is
+  that they compute the language-model embeddings and hand the software a
+  `.npy` or `.h5` file. Nothing here reads one, so the image mounts the model
+  instead — which their guidelines do sanction for large models, but it is the
+  second choice, and it means they must mount a 568 MB directory for us. A
+  `--embeddings` flag reading `.npy` would also need the shape and the layer
+  pinned: this head wants the final hidden state of
+  `facebook/esm2_t30_150M_UR50D`, 640 values per residue, and an embedding
+  from any other model or layer would produce confident nonsense rather than
+  an error unless the width is checked.
+* **The image has never run a prediction.** Everything above the weights is
+  checked on every commit by the `CAID container` job: the image builds, the
+  entrypoint runs, and all four refusals fire with the exit code this
+  project's contract gives them. But CI has no weights — they are published
+  separately and `models/*.safetensors` is not in git — so no run through the
+  container has produced a `.caid` file. The prediction path itself is
+  verified outside the container, over all 319 CAID3 targets, which is the
+  same binary with the same arguments. That is not the same as having run the
+  thing being submitted.
+* **There is no open round to submit to.** CAID4's submission deadline was
+  30 June 2026 and its preliminary results were due 1 December 2026; the
+  challenge page lists no CAID5 timeline. Whatever is built here waits for
+  the next call, so the date this was last checked against their page matters
+  and is recorded above.
 
 ## Before submitting
 

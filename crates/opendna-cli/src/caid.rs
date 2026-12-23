@@ -238,6 +238,52 @@ pub fn write_targets(
     Ok(flavour)
 }
 
+/// The name CAID gives the timing file. It sits at the root of the output
+/// directory, beside the flavour directories rather than inside one.
+pub const TIMINGS: &str = "timings.csv";
+
+/// One target's measured prediction time.
+///
+/// Milliseconds, because that is the unit their example file uses, and a
+/// finer one would claim a precision that timing a whole pipeline does not
+/// have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Timing {
+    /// The accession, matching the target file's name.
+    pub accession: String,
+    /// Wall-clock milliseconds spent on this target alone.
+    pub milliseconds: u128,
+}
+
+/// Render CAID's `timings.csv`.
+///
+/// The shape is theirs, from the developer guidelines: a `#` line naming what
+/// ran and when, a `sequence,milliseconds` header, then one row per target.
+/// Unlike the prediction files, this one is *allowed* a comment -- it is read
+/// by people and by their own tooling, not by the parser that groups on `>`.
+#[must_use]
+pub fn render_timings(tool: &str, started: &str, rows: &[Timing]) -> String {
+    let mut out = format!("# Running {tool}, started {started}\n");
+    out.push_str("sequence,milliseconds\n");
+    for row in rows {
+        let _ = writeln!(out, "{},{}", row.accession, row.milliseconds);
+    }
+    out
+}
+
+/// Write CAID's `timings.csv`, creating the parent directory if needed.
+///
+/// # Errors
+/// If the directory cannot be created or the file cannot be written.
+pub fn write_timings(path: &std::path::Path, tool: &str, started: &str, rows: &[Timing]) -> Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+    }
+    std::fs::write(path, render_timings(tool, started, rows))
+        .with_context(|| format!("writing {}", path.display()))?;
+    Ok(())
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -407,6 +453,35 @@ mod tests {
         assert_eq!(accession("DP02732 some description here"), "DP02732");
         assert_eq!(accession("DP02732"), "DP02732");
         assert_eq!(accession("sp|P04637|P53_HUMAN Cellular tumor antigen"), "sp|P04637|P53_HUMAN");
+    }
+
+    /// Their guidelines show a comment, a header and one row per sequence, in
+    /// that order. A reader that splits on the header would see nothing if the
+    /// order moved.
+    #[test]
+    fn timings_follow_their_example() {
+        let rows = vec![
+            Timing { accession: "P04637".to_string(), milliseconds: 1827 },
+            Timing { accession: "DP02732".to_string(), milliseconds: 4 },
+        ];
+        let out = render_timings("OpenDNA 0.6.0 (disorder)", "Mon Dec 22 10:20:57 UTC 2026", &rows);
+        let lines: Vec<&str> = out.lines().collect();
+        assert_eq!(lines[0], "# Running OpenDNA 0.6.0 (disorder), started Mon Dec 22 10:20:57 UTC 2026");
+        assert_eq!(lines[1], "sequence,milliseconds");
+        assert_eq!(lines[2], "P04637,1827");
+        assert_eq!(lines[3], "DP02732,4");
+        assert_eq!(lines.len(), 4, "no blank or trailing rows: {out:?}");
+        assert!(out.ends_with('\n'), "the file must end in a newline");
+    }
+
+    /// Every target that was scored has to appear, including a zero. A
+    /// prediction fast enough to round to 0 ms is still a prediction, and
+    /// dropping the row would make the timing file disagree with the
+    /// directory beside it about which targets ran.
+    #[test]
+    fn a_zero_millisecond_target_still_gets_a_row() {
+        let rows = vec![Timing { accession: "FAST".to_string(), milliseconds: 0 }];
+        assert!(render_timings("t", "now", &rows).ends_with("FAST,0\n"));
     }
 
     /// No line may start with '#': their reader groups on '>' and would read
