@@ -27,6 +27,18 @@ cd desktop && cargo tauri dev
 
 `cargo tauri build` (from `desktop/`) produces platform installers.
 
+`cargo tauri dev` runs `cargo run -p xtask -- dev-ui`, which starts
+`trunk watch` and serves `ui/dist` on port 1420 itself, rather than using
+`trunk serve`. The reason is a slowness nobody has got to the bottom of:
+handing the 12.8 MB development wasm bundle to the webview took tens of
+seconds from `trunk serve` and from the Tauri CLI's own dev server on at
+least one Windows machine, while `python -m http.server` served the same file
+from the same directory in under a fifth of a second. The server in
+`xtask/src/serve.rs` carries the figures. It is an improvement on the median
+and not a cure: if the window is still blank for a while after it opens, the
+bundle is still arriving. A UI change needs the window reloaded by hand,
+since nothing injects an auto-reload script any more.
+
 ## What works
 
 - Import PDB, mmCIF and FASTA files. Each polymer chain becomes one entry in a local SQLite database under the OS app-data directory.

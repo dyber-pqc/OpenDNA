@@ -12,6 +12,34 @@ said here.
 
 Changes made after `v0.6.0-rc1` was tagged. Nothing here is in that tag.
 
+### Changed — the UI development server, which is not a fix
+
+`cargo tauri dev` now runs `cargo run -p xtask -- dev-ui` instead of
+`trunk serve`. The new task starts `trunk watch` and serves `ui/dist` from
+`xtask/src/serve.rs`: standard library only, loopback only, one read and one
+write per request, with path traversal refused before the filesystem is
+touched and again after symlinks are resolved.
+
+This is recorded as an improvement on the median and nothing more. Handing
+the same 12.8 MB development wasm bundle to a client measured 28.7, 50.3 and
+28.6 seconds from `trunk serve`; 109.1, 6.5, 30.3, 6.0 and 11.7 seconds from
+the Tauri CLI's built-in server; and 42.5, 4.9, 33.2, 16.8 and 1.1 seconds
+from this one. A stock `python -m http.server` served that file from that
+directory in 0.19, 0.018 and 0.029 seconds throughout.
+
+So the slowness is not explained. It is not the bundle (the release bundle is
+0.38 MB and the shipped application loads it from the binary), not the disk,
+not the loopback and not `localhost` resolving to IPv6 first, all of which
+the Python figures or the connect times rule out. What is left is that every
+freshly built unsigned binary measured here is slow and erratic while a
+long-installed signed one is not, which would point at on-access virus
+scanning; that was not confirmed, because reading the exclusion list needs
+administrator rights and changing it is the machine owner's decision.
+
+Nothing about this reaches anyone who installs OpenDNA. It is a development
+loop only. Auto-reload is gone with `trunk serve`: a UI change needs the
+window reloaded by hand.
+
 ### Added — pictures of the application, and a correction to what it does
 
 The README and `opendna.app` now show the desktop application with ubiquitin

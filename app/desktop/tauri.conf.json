@@ -6,7 +6,7 @@
   "build": {
     "frontendDist": "../ui/dist",
     "devUrl": "http://localhost:1420",
-    "beforeDevCommand": { "script": "trunk serve", "cwd": "../ui", "wait": false },
+    "beforeDevCommand": { "script": "cargo run -p xtask -- dev-ui", "cwd": "..", "wait": false },
     "beforeBuildCommand": { "script": "trunk build --release", "cwd": "../ui" }
   },
   "app": {
