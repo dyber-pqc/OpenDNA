@@ -34,6 +34,14 @@ and the 600 MB embedding model would have to be inside it. See
 fourth column uses the head's calibrated threshold of 0.34 while their
 three-column path would derive a call at 0.5, so the two disagree on purpose.
 
+### Fixed — publishing a head whose repository did not exist yet
+
+`scripts/publish_hf.py --upload` assumed all nine Hugging Face repositories
+already existed. `opendna-burial` did not, so an upload stopped partway with
+the first three heads sent and the rest not. It now creates each repository
+private before uploading, so a first upload cannot open one by creating it,
+and `--public` stays the only thing that opens anything.
+
 ### Fixed — the download links pointed at a version that no longer exists
 
 The quick start and the Python bindings sent people to the releases page

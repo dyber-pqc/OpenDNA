@@ -188,13 +188,17 @@ def main() -> int:
     if args.upload:
         for kind, task, files in plan:
             repo = f"{ORG}/opendna-{task}"
+            repo_type = "dataset" if kind == "dataset" else "model"
+            # Created private, always. `--public` is the only thing that opens
+            # a repository, so a first upload cannot leak one by existing.
+            api.create_repo(repo_id=repo, repo_type=repo_type, private=True, exist_ok=True)
             for path, name in files:
                 print(f"  {repo}  <-  {name}")
                 api.upload_file(
                     path_or_fileobj=str(path),
                     path_in_repo=name,
                     repo_id=repo,
-                    repo_type="dataset" if kind == "dataset" else "model",
+                    repo_type=repo_type,
                     commit_message=f"Update {name} from the OpenDNA repository",
                 )
         print("Uploaded.")
