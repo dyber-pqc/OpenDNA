@@ -135,11 +135,41 @@ Ordered by how much it would change what somebody can conclude from a result.
 
 ### Measurement
 
-- **An external benchmark for solubility and accessibility.** Neither has one.
-  For solubility the obstacle is real: the reference sets are behind terms
-  that forbid redistribution or belong to retired services. Saying there is no
-  number beats quoting the in-domain figure as though it were comparable, but
-  it is still a gap.
+- **An external benchmark for solubility and accessibility.** Neither has one,
+  and the obstacle is access to files rather than modelling: the reference
+  sets are behind terms that forbid redistribution or belong to retired
+  services. Saying there is no number beats quoting the in-domain figure as
+  though it were comparable, but it is still a gap.
+
+  **There is now a plan**, in [BENCHMARKS.md](BENCHMARKS.md), and the two
+  heads need different things. Accessibility may not need anyone's files at
+  all: RSA is computed from coordinates, the PDB places no restriction on
+  reuse, and a list of accession codes is not a redistributable work, so the
+  ground truth can be recomputed with the DSSP already here and compared
+  against the figures NetSurfP-2.0 and 3.0 published for the same sets. What
+  has to be settled first is the RSA normalisation convention, the chain and
+  region definitions, the DSSP version, and the overlap with training data --
+  any one of them can make a comparison meaningless.
+
+  Solubility is harder, and not for the reason assumed. Its ground truth is
+  experimental so nothing can be recomputed, and the available benchmarks
+  score a different quantity: binary soluble-or-not recombinant expression,
+  where this head predicts a continuous eSOL percentage from a cell-free
+  system. A comparison is worth making as a ranking check and must be
+  declared as one.
+
+  **The terms have now been read**, and they change the shape of the problem.
+  The obstacle is almost never a restrictive licence; it is the absence of
+  any licence on the data, which permits redistribution no more than a
+  restriction would. PDB coordinates are CC0 1.0, so accessibility is clear
+  end to end and clear commercially. Every solubility candidate -- DeepSol,
+  PEER, SoluProt -- ships code under MIT or Apache 2.0 with **no stated terms
+  on the data at all**, and the SoluProt test labels were supplied to its
+  authors by personal communication rather than through a licensed release.
+  Scoring locally and publishing the number and the script is fine for a
+  research figure. A commercially clean solubility head means retraining on
+  data whose terms are known, which is the same task as removing the eSOL
+  share-alike.
 - **A CAID entry rather than a reimplementation.** The 0.941 on CAID3
   Disorder-PDB was produced by running the published protocol against the
   reference file, independently recomputed in numpy, and is not an official

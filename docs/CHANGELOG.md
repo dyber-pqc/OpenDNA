@@ -12,6 +12,29 @@ said here.
 
 Changes made after `v0.6.0-rc1` was tagged. Nothing here is in that tag.
 
+### Added — a plan for the two heads with no external benchmark
+
+[BENCHMARKS.md](BENCHMARKS.md) sets out how burial and solubility get placed
+against other published methods, and corrects something this project had been
+saying loosely. The gap is two heads, not three: stability is already scored
+out of domain on ProteinGym with every Tsuboyama-derived assay excluded.
+
+The two need different work. Accessibility may need nobody's files: RSA is
+computed from coordinates, the PDB places no restriction on reuse, and a list
+of accession codes is not a redistributable work, so the ground truth can be
+recomputed with the DSSP already here. Solubility cannot be recomputed and the
+available benchmarks score a different quantity than this head predicts, so a
+comparison there is a ranking check and is declared as one.
+
+Nothing is measured yet, but the terms have been read from the publishers
+rather than assumed. PDB coordinates are CC0 1.0, so accessibility is clear
+end to end and clear for commercial use. Every solubility candidate licenses
+its code and says nothing at all about its data, which is not permission to
+redistribute; the SoluProt test labels reached its authors by personal
+communication rather than a licensed release. A research figure is available
+now. A commercially clean solubility head means retraining on data whose terms
+are known, which is the same task as removing the eSOL share-alike.
+
 ### Changed — the UI development server, which is not a fix
 
 `cargo tauri dev` now runs `cargo run -p xtask -- dev-ui` instead of
