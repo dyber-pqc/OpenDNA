@@ -169,6 +169,25 @@ run.cite()
 See [bindings/python](bindings/python). What changed between releases, and what
 each one does not cover, is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
+## What it looks like
+
+The desktop application, with ubiquitin (PDB `1UBQ`) imported from a local
+file. The structure comes from the file itself; everything in the right-hand
+panel is computed on this machine.
+
+![The OpenDNA desktop application showing the 1UBQ structure, with sequence properties, a hydropathy profile and per-chain structure statistics](docs/images/desktop-1ubq-properties.png)
+
+Predictions run from the same panel, against the heads installed locally. Each
+head reports the version that produced the number, and what the number does
+not cover is written next to it rather than in a footnote somewhere else:
+
+![The predictions panel after running disorder on 1UBQ: zero of 76 residues called disordered, the threshold, and the caveats about how the training set was annotated](docs/images/desktop-1ubq-disorder.png)
+
+Ubiquitin is a small, compactly folded protein, so zero disordered residues is
+the answer one would hope for. One agreeable result is not evidence that a
+model works; the numbers that speak to that are below, and they come from the
+command line, not from this window.
+
 ## How good the models are
 
 Two kinds of number, and the distinction matters more than the values.

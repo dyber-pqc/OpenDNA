@@ -85,6 +85,17 @@ header{padding:72px 0 64px;border-bottom:1px solid var(--rule)}
   font-family:var(--sans);
 }
 .helix-fig figcaption strong{color:var(--muted);font-weight:600}
+.shots{display:grid;gap:40px;margin:38px 0 0}
+.shot{margin:0}
+.shot img{
+  display:block;width:100%;height:auto;border-radius:10px;
+  border:1px solid var(--line);background:#0b0d10;
+}
+.shot figcaption{
+  margin-top:12px;font-family:var(--sans);font-size:12.5px;line-height:1.6;
+  color:var(--faint);max-width:68ch;
+}
+.shot figcaption strong{color:var(--muted);font-weight:600}
 h1{font-size:clamp(3rem,9vw,5.2rem);font-weight:500;letter-spacing:-0.035em}
 .byline{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);margin:16px 0 0}
 .lede{font-family:var(--serif);font-size:clamp(1.2rem,2.6vw,1.5rem);line-height:1.45;color:var(--muted);margin:26px 0 0;max-width:31ch}
@@ -263,7 +274,36 @@ footer{padding:56px 0 72px;color:var(--faint);font-size:14px}
 </div></section>
 
 <section><div class="wrap">
-  <div class="kicker"><b>02</b>The design</div>
+  <div class="kicker"><b>02</b>What it looks like</div>
+  <h2>A window that shows its working</h2>
+  <p class="sub">The desktop application with ubiquitin (PDB <code>1UBQ</code>) opened from a
+    local file. Nothing here is a mock-up and nothing left the machine: the structure is read
+    from the file, and every figure beside it is computed on the spot.</p>
+
+  <div class="shots">
+    <figure class="shot">
+      <img src="images/desktop-1ubq-properties.png" width="1938" height="1158" loading="lazy"
+           alt="The OpenDNA desktop application showing the 1UBQ structure in a 3D viewer, with sequence properties, a hydropathy profile and per-chain structure statistics in a side panel.">
+      <figcaption><strong>Structure and sequence properties.</strong> Mass, isoelectric point,
+        hydropathy, secondary-structure content, radius of gyration, solvent-accessible area,
+        salt bridges. Each panel says which convention produced it &mdash; ProtParam, DSSP,
+        Shrake&ndash;Rupley &mdash; because a number without its method is not reproducible.</figcaption>
+    </figure>
+
+    <figure class="shot">
+      <img src="images/desktop-1ubq-disorder.png" width="1938" height="1158" loading="lazy"
+           alt="The predictions panel after running disorder on 1UBQ: zero of 76 residues called disordered, with the decision threshold and the caveats about how the training set was annotated shown underneath.">
+      <figcaption><strong>A prediction, with its limits attached.</strong> Each head reports the
+        version that produced the number. Here disorder calls none of ubiquitin&rsquo;s 76
+        residues disordered, which is what a small compactly folded protein should give &mdash;
+        one agreeable answer is not evidence, and the caveats under it say so in the window,
+        not in a footnote elsewhere.</figcaption>
+    </figure>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="kicker"><b>03</b>The design</div>
   <h2>It refuses rather than guesses</h2>
   <p class="sub">A tool that fills gaps with a heuristic and reports it as a prediction is
     worse than one that stops. Every refusal below is a real exit code with a test behind it.</p>
@@ -276,7 +316,7 @@ footer{padding:56px 0 72px;color:var(--faint);font-size:14px}
 </div></section>
 
 <section><div class="wrap">
-  <div class="kicker"><b>03</b>Why it exists</div>
+  <div class="kicker"><b>04</b>Why it exists</div>
   <h2>Built to be defended, not demoed</h2>
   <div class="grid">
     <div class="card"><h3>Every number carries its origin</h3>
@@ -291,7 +331,7 @@ footer{padding:56px 0 72px;color:var(--faint);font-size:14px}
 </div></section>
 
 <section><div class="wrap">
-  <div class="kicker"><b>04</b>Honestly</div>
+  <div class="kicker"><b>05</b>Honestly</div>
   <h2>What it does not do</h2>
   <p class="sub">Listed because a tool that hides its edges wastes your time at the worst
     moment. The repository keeps the longer version.</p>
@@ -306,7 +346,7 @@ footer{padding:56px 0 72px;color:var(--faint);font-size:14px}
 </div></section>
 
 <section id="get"><div class="wrap">
-  <div class="kicker"><b>05</b>Get it</div>
+  <div class="kicker"><b>06</b>Get it</div>
   <h2>Install</h2>
   <p class="sub">Binaries for Linux, macOS and Windows, plus desktop installers, are on the
     releases page. There is no runtime to bring along.</p>

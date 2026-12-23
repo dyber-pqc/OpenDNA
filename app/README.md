@@ -33,5 +33,11 @@ cd desktop && cargo tauri dev
 - Mol* 3D view. Hovering a residue in the sequence ruler highlights it; clicking focuses the camera on it.
 - Sequence properties: ProtParam-compatible values and a Kyte–Doolittle profile.
 - Structure analysis per chain: DSSP, relative solvent accessibility, φ/ψ, radius of gyration, total SASA, disulfide bonds and salt bridges.
+- Predictions, when trained heads are installed: solubility, disorder, solvent
+  accessibility, and a stability scan that scores substitutions at one position.
+  Each head reports the version that produced the number, and the panel carries
+  the same caveats as the model card. With no heads installed the panel says so
+  and offers nothing, rather than estimating.
 
-Prediction and design tools arrive with `opendna-ml` and are not in the UI yet.
+The heads are looked for in the app-data directory, or wherever `OPENDNA_MODELS`
+points. Design tools are not in the UI.

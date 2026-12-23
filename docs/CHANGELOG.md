@@ -12,6 +12,30 @@ said here.
 
 Changes made after `v0.6.0-rc1` was tagged. Nothing here is in that tag.
 
+### Added — pictures of the application, and a correction to what it does
+
+The README and `opendna.app` now show the desktop application with ubiquitin
+(PDB `1UBQ`) open: the structure view with sequence and per-chain structure
+properties, and the predictions panel after a disorder run. Both are captures
+of the application as it is, taken from this repository's own `1ubq.pdb`
+fixture, not mock-ups. The images live in `docs/images/` and are duplicated
+into `web/public/images/` because the site is served as static files with no
+build step to copy them.
+
+Taking them turned up a stale claim: `app/README.md` said prediction "arrives
+with `opendna-ml`" and was "not in the UI yet". It has been in the UI for some
+time — solubility, disorder, solvent accessibility and a per-position
+stability scan all run from the properties panel, against heads found in the
+app-data directory or wherever `OPENDNA_MODELS` points. The README said
+otherwise, and now says what the window does.
+
+Not covered by this: the screenshots are of a debug build driven on Windows,
+the window is not a signed install, and the disorder figure in them (none of
+ubiquitin's 76 residues called disordered) is one agreeable result on one
+small folded protein, not evidence about the head. The benchmark numbers
+remain the ones in `docs/VALIDATION.md`, which come from the command line.
+
+
 ### Added — the layout a CAID submission is read from
 
 `predict --format caid --caid-dir out/` writes one file per target under
