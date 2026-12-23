@@ -557,6 +557,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fixed-publishing-a-head-whose-repository-did-not-exist-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed — publishing a head whose repository did not exist yet
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fixed-the-download-links-pointed-at-a-version-that-no-longer-exists" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1298,6 +1309,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#fixed-publishing-a-head-whose-repository-did-not-exist-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed — publishing a head whose repository did not exist yet
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#fixed-the-download-links-pointed-at-a-version-that-no-longer-exists" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2028,6 +2050,12 @@ and the 600 MB embedding model would have to be inside it. See
 <a href="../crates/opendna-cli/CAID.md">CAID.md</a>, which now also records that our
 fourth column uses the head's calibrated threshold of 0.34 while their
 three-column path would derive a call at 0.5, so the two disagree on purpose.</p>
+<h3 id="fixed-publishing-a-head-whose-repository-did-not-exist-yet">Fixed — publishing a head whose repository did not exist yet<a class="headerlink" href="#fixed-publishing-a-head-whose-repository-did-not-exist-yet" title="Permanent link">&para;</a></h3>
+<p><code>scripts/publish_hf.py --upload</code> assumed all nine Hugging Face repositories
+already existed. <code>opendna-burial</code> did not, so an upload stopped partway with
+the first three heads sent and the rest not. It now creates each repository
+private before uploading, so a first upload cannot open one by creating it,
+and <code>--public</code> stays the only thing that opens anything.</p>
 <h3 id="fixed-the-download-links-pointed-at-a-version-that-no-longer-exists">Fixed — the download links pointed at a version that no longer exists<a class="headerlink" href="#fixed-the-download-links-pointed-at-a-version-that-no-longer-exists" title="Permanent link">&para;</a></h3>
 <p>The quick start and the Python bindings sent people to the releases page
 without naming a tag, and GitHub was advertising <code>v0.4.10</code> — the Python and
