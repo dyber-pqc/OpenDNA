@@ -44,3 +44,7 @@ Thumbs.db
 # Comparison runs on another embedder write heads here; weights are never
 # committed, the same as models/.
 models-*/
+
+# `python -m mkdocs build` renders docs/ to here. The published copy is the
+# gh-pages branch that CI builds, so a local render is a working file.
+site/
