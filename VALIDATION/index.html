@@ -1020,7 +1020,7 @@ never fine-tuned, so each head is a few hundred kilobytes of weights over a
 <tr>
 <td><code>burial</code></td>
 <td>per-residue relative solvent accessibility</td>
-<td>Pearson 0.440 on CASP12</td>
+<td>Pearson 0.439 on CASP12</td>
 </tr>
 <tr>
 <td><code>solubility</code></td>
@@ -1036,7 +1036,7 @@ never fine-tuned, so each head is a few hundred kilobytes of weights over a
 </table>
 <p>Burial now has external figures on three sets, and the spread between them
 matters more than any one of them. Against NetSurfP's own accessibility
-values: <strong>0.749 Pearson on CB513, 0.583 on TS115, 0.440 on CASP12</strong>, where
+values: <strong>0.749 Pearson on CB513, 0.583 on TS115, 0.439 on CASP12</strong>, where
 NetSurfP-2.0 reports 0.791, 0.771 and 0.728. The gap widens from 0.04 to 0.19
 to 0.29 while theirs barely moves.</p>
 <p>The table above quotes the CASP12 figure rather than the CB513 one, because
@@ -1054,7 +1054,7 @@ a direct count, not an upper bound inferred from the whole of CATH. 25.4% of
 CB513's targets have a training relative (130 of 511), 6.1% of TS115's (7 of
 115), and none at all of CASP12's (0 of 21). Scoring CB513 over only the 381
 targets with <em>no</em> relative gives 0.7407 against 0.7492 for the whole set, so
-relatedness is worth about 0.008 Pearson — enough to flatter the easy set
+relatedness is worth about 0.009 Pearson — enough to flatter the easy set
 slightly, nowhere near enough to account for a 0.29 gap. CASP12 has no
 training relative at all, so the lowest figure here is also the cleanest.</p>
 <p>Set against a trivial hydrophobicity lookup, which scores 0.410, 0.388 and
@@ -1433,14 +1433,16 @@ describing how a head behaves on a protein it has not seen, the protein count
 is the sample size and the row count is not, and until now only the row count
 appeared. The model cards now give both.</p>
 <p><strong>Burial's figure in that first column was wrong until now, and the error was
-the exact one this section exists to warn about.</strong> The manifest reports one
-"group" per burial domain, because the builder passes <code>domain_id</code> as the group
-id and inherits its split guarantee from <code>structures</code> rather than re-deriving
+the exact one this section exists to warn about.</strong> The manifest reported one
+"group" per burial domain, because the builder passed <code>domain_id</code> as the group
+id and inherited its split guarantee from <code>structures</code> rather than re-deriving
 it. So the published 751 was a domain count wearing a group label. The real
 unit is the connected component over CATH topology and 30% identity cluster
 that <code>structures</code> splits on, and burial's training domains cover <strong>547 of the
-1,006</strong> such components — 181 before the retrain. The column above now carries
-the component count. It is a smaller number than the one this project had been
+1,006</strong> such components — 181 before the retrain. The builder now carries
+<code>split_group</code> through and reports that count, so the manifest, the dataset
+card and the column above all say 547 and the model card derives it rather
+than asserting it. It is a smaller number than the one this project had been
 quoting, and it is the honest one.</p>
 <p>The cross-head pattern then invites an obvious reading — that independent
 protein count drives generalisation, since the head trained on 2,031 of them

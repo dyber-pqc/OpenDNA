@@ -1545,7 +1545,7 @@ what their Table 2 reports.</p>
 <td>CASP12</td>
 <td>21</td>
 <td>7,256</td>
-<td><strong>0.440</strong></td>
+<td><strong>0.439</strong></td>
 <td>0.728</td>
 <td>0.707</td>
 <td>−0.29</td>
@@ -1563,7 +1563,7 @@ harder costs this head about five times what it costs them.</p>
 <h3 id="what-does-not-explain-it">What does not explain it<a class="headerlink" href="#what-does-not-explain-it" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Length.</strong> CB513 averages 282 residues and TS115 averages 258 -- TS115 is
-  the <em>shorter</em> set, and it scores 0.16 worse.</li>
+  the <em>shorter</em> set, and it scores 0.17 worse.</li>
 <li><strong>Windowing past the embedder's 1024-residue limit.</strong> It touches one target
   in TS115 and one in CASP12, and none at all in CB513.</li>
 <li><strong>Chain context or complex membership.</strong> CB513 has <em>more</em> chains that are
@@ -1621,7 +1621,7 @@ coverage among the training domains -- nor, by the earlier search, anywhere in
 CATH at all.</p>
 <p><strong>The ablation.</strong> Scoring CB513 over only the 381 targets with <em>no</em> training
 relative -- 64,820 residues -- gives <strong>0.7407 Pearson against 0.7492 for the
-full set</strong>. Relatedness is worth about 0.008 Pearson: it flatters the easy set
+full set</strong>. Relatedness is worth about 0.009 Pearson: it flatters the easy set
 slightly, and cannot account for a gap of 0.29.</p>
 <p>This is a change of sign worth recording. The same ablation run against the
 earlier 751-domain head <em>raised</em> the score (0.7425 against 0.7391), which was
@@ -1703,7 +1703,7 @@ capacity to overfit, no training data and no representation to blame.</p>
 <td>This head</td>
 <td>0.749</td>
 <td>0.583</td>
-<td>0.440</td>
+<td>0.439</td>
 <td><strong>58.7%</strong></td>
 </tr>
 <tr>
