@@ -1,0 +1,2105 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A local-first protein engineering desktop application">
+      
+      
+      
+        <link rel="canonical" href="https://dyber-pqc.github.io/OpenDNA/BENCHMARKS/">
+      
+      
+        <link rel="prev" href="../VALIDATION/">
+      
+      
+        <link rel="next" href="../SIGNING/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Benchmarks - OpenDNA</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="cyan" data-md-color-accent="cyan">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#closing-the-two-external-benchmark-gaps" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="OpenDNA" class="md-header__button md-logo" aria-label="OpenDNA" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenDNA
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Benchmarks
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="cyan" data-md-color-accent="cyan"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="cyan" data-md-color-accent="cyan"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/dyber-pqc/OpenDNA" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dyber-pqc/OpenDNA
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../VALIDATION/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Validation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../SIGNING/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signing
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ROADMAP/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="OpenDNA" class="md-nav__button md-logo" aria-label="OpenDNA" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OpenDNA
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/dyber-pqc/OpenDNA" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    dyber-pqc/OpenDNA
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../VALIDATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#burial-recompute-the-ground-truth-do-not-redistribute-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Burial: recompute the ground truth, do not redistribute it
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Burial: recompute the ground truth, do not redistribute it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-can-invalidate-this-and-must-be-settled-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What can invalidate this, and must be settled first
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#solubility-a-different-quantity-not-just-a-different-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solubility: a different quantity, not just a different set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-terms-as-actually-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The terms, as actually read
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The terms, as actually read">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#solubility-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solubility: the result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#burial-clear-and-clear-commercially" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Burial: clear, and clear commercially
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solubility-the-licence-position-is-worse-than-the-missing-benchmark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solubility: the licence position is worse than the missing benchmark
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-harness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The harness
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The harness">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-it-scores-against-their-accessibility-not-ours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why it scores against their accessibility, not ours
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-things-it-will-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two things it will not do
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-archive-turned-out-to-contain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the archive turned out to contain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-result-on-all-three-sets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The result, on all three sets
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The result, on all three sets">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-does-not-explain-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does not explain it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-does-not-explain-it-either-relatedness-to-the-training-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does not explain it either: relatedness to the training data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-profile-hypothesis-tested-and-refuted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The profile hypothesis, tested and refuted
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-baseline-did-reveal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the baseline did reveal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-it-points-at-and-what-it-rules-out-as-a-fix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it points at, and what it rules out as a fix
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ten-times-the-data-and-what-it-bought" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ten times the data, and what it bought
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-intervals-checked-against-data-from-outside-for-the-first-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The intervals, checked against data from outside for the first time
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The intervals, checked against data from outside for the first time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-still-unrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is still unrun
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-done-looks-like" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What done looks like
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../SIGNING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ROADMAP/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#burial-recompute-the-ground-truth-do-not-redistribute-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Burial: recompute the ground truth, do not redistribute it
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Burial: recompute the ground truth, do not redistribute it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-can-invalidate-this-and-must-be-settled-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What can invalidate this, and must be settled first
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#solubility-a-different-quantity-not-just-a-different-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solubility: a different quantity, not just a different set
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-terms-as-actually-read" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The terms, as actually read
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The terms, as actually read">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#solubility-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solubility: the result
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#burial-clear-and-clear-commercially" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Burial: clear, and clear commercially
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#solubility-the-licence-position-is-worse-than-the-missing-benchmark" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Solubility: the licence position is worse than the missing benchmark
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-harness" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The harness
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The harness">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-it-scores-against-their-accessibility-not-ours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why it scores against their accessibility, not ours
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-things-it-will-not-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two things it will not do
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-archive-turned-out-to-contain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the archive turned out to contain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-result-on-all-three-sets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The result, on all three sets
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The result, on all three sets">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-does-not-explain-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does not explain it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-does-not-explain-it-either-relatedness-to-the-training-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What does not explain it either: relatedness to the training data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-profile-hypothesis-tested-and-refuted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The profile hypothesis, tested and refuted
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-baseline-did-reveal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the baseline did reveal
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-it-points-at-and-what-it-rules-out-as-a-fix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it points at, and what it rules out as a fix
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ten-times-the-data-and-what-it-bought" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ten times the data, and what it bought
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-intervals-checked-against-data-from-outside-for-the-first-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The intervals, checked against data from outside for the first time
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The intervals, checked against data from outside for the first time">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-still-unrun" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is still unrun
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-done-looks-like" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What done looks like
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="closing-the-two-external-benchmark-gaps">Closing the two external-benchmark gaps<a class="headerlink" href="#closing-the-two-external-benchmark-gaps" title="Permanent link">&para;</a></h1>
+<p>Two of the four heads can be placed against other published methods, and two
+cannot. Disorder is scored on CAID3 Disorder-PDB. Stability is scored out of
+domain on ProteinGym, with every Tsuboyama-derived assay excluded so the
+figure measures generalisation rather than memorisation. Burial and
+solubility have nothing external, and both model cards say the same thing:
+the reference sets for those tasks come from sources whose terms forbid
+redistribution, or from services that have been retired.</p>
+<p>That framing is accurate but it concedes too much. The obstacle is access to
+<em>files</em>, and for one of the two heads the ground truth does not need a file
+at all. This page is the plan for closing both. The terms of every candidate
+named here have been read from the publisher or the repository rather than
+from a summary, and what they say is recorded below.</p>
+<h2 id="burial-recompute-the-ground-truth-do-not-redistribute-it">Burial: recompute the ground truth, do not redistribute it<a class="headerlink" href="#burial-recompute-the-ground-truth-do-not-redistribute-it" title="Permanent link">&para;</a></h2>
+<p>Relative solvent accessibility is not an experimental measurement. It is
+computed from coordinates, and the coordinates are open: the PDB places no
+restriction on reuse. The encumbered thing is somebody else's <em>packaged</em>
+version of a test set, not the set itself.</p>
+<p>So the route is:</p>
+<ol>
+<li>Take the protein identifiers of a published test set. A list of accession
+   codes is a list of facts, not a redistributable work.</li>
+<li>Fetch the coordinates from the PDB.</li>
+<li>Compute RSA with the DSSP implementation this project already has.</li>
+<li>Score the head on that, and compare against the figures the other methods
+   published for the same set.</li>
+</ol>
+<p>Nothing in that chain redistributes anyone's data. It also produces something
+better than a number: a fetch-and-rebuild script, so the evaluation can be
+re-run by anybody rather than taken on trust.</p>
+<p><strong>Candidate sets</strong>, all reported on by NetSurfP-2.0 and NetSurfP-3.0 and
+therefore comparable: CB513 (513 regions over 434 proteins), TS115 (115
+proteins), CASP12 (21 proteins).</p>
+<p><strong>Published figures to compare against.</strong> One third-party source gives
+NetSurfP-3.0 RSA Pearson as 0.793 on CB513, 0.776 on TS115 and 0.707 on
+CASP12, with NetSurfP-2.0 at 0.791, 0.771 and 0.728. The CB513 and TS115
+values agree with the paper's own table; <strong>the CASP12 values do not agree
+between sources</strong>, so the comparison must be read out of the paper's table
+and not out of a secondary page. Our in-domain Spearman is 0.737 on held-out
+data, which is a different coefficient on a different set and is not
+comparable to any of those numbers until this work is done.</p>
+<h3 id="what-can-invalidate-this-and-must-be-settled-first">What can invalidate this, and must be settled first<a class="headerlink" href="#what-can-invalidate-this-and-must-be-settled-first" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>RSA normalisation.</strong> A raw accessible surface area becomes a relative one
+  by dividing by a per-residue maximum, and there is more than one published
+  table of maxima (Tien et al. 2013, Rost and Sander, Miller). Comparing a
+  number computed under one convention against a number computed under
+  another is meaningless. The head's own convention has to be matched to the
+  comparison's, and stated.</li>
+<li><strong>Chain and region definitions.</strong> CB513 is regions, not whole chains.
+  Scoring whole chains against figures computed on regions is not the same
+  benchmark.</li>
+<li><strong>DSSP version.</strong> Different releases disagree on edge cases. The version
+  used has to be pinned and recorded.</li>
+<li><strong>Overlap with training data.</strong> Any test protein that is a near neighbour
+  of a training protein makes the figure meaningless. The dataset builder
+  already clusters by sequence identity; the same clustering must be run
+  across the benchmark and the training set, and the overlap reported even
+  when it is inconvenient.</li>
+</ul>
+<p>If the conventions cannot be matched exactly, the honest outcome is a figure
+published as <em>not</em> comparable, with the reason given. That is still worth
+more than the current silence, but it is not the goal.</p>
+<h2 id="solubility-a-different-quantity-not-just-a-different-set">Solubility: a different quantity, not just a different set<a class="headerlink" href="#solubility-a-different-quantity-not-just-a-different-set" title="Permanent link">&para;</a></h2>
+<p>Solubility has no recomputable ground truth. It is experimental, so a usable
+benchmark means a dataset that is still distributed and still permitted.</p>
+<p><strong>Candidate:</strong> the SoluProt independent test set, 3,100 NESG-derived
+sequences in a balanced split, built to be an independent benchmark and
+published alongside the method in <em>Bioinformatics</em>. The DeepSol split (62,478 / 6,942 / 1,999, with
+sequences at 30% identity or more to the test set removed from training) is
+the other widely reported option, and is what the PEER benchmark reuses for
+its solubility task.</p>
+<p><strong>The problem that matters more than availability.</strong> This head does not
+predict the same quantity those benchmarks score. It predicts eSOL-style
+solubility: a continuous percentage, measured in an <em>E. coli</em> cell-free
+system. DeepSol and SoluProt score binary soluble-or-not <em>recombinant
+expression</em>. Those are different experiments on different systems, and a good
+score on one does not imply a good score on the other.</p>
+<p>A comparison is still possible and still worth making, as the AUROC of the
+continuous score against their binary labels, but it has to be declared for
+what it is: evidence that the head ranks proteins by a related property, not
+evidence that it is competitive at their task. Presenting it as the latter
+would be exactly the kind of claim this project refuses elsewhere.</p>
+<p><strong>A second trap.</strong> The datasets disagree with each other. 360 sequences
+(11.6% of the total) annotated insoluble in the DeepSol training data are
+annotated soluble in the SoluProt test set. Cross-benchmark numbers are
+therefore not interchangeable, and a figure has to name which set and which
+labels produced it.</p>
+<p><strong>The share-alike question rides along.</strong> The training data is eSOL, licensed
+CC BY-SA 2.1 JP, and this project already releases the solubility weights
+under the same share-alike terms rather than assume the question away. A
+benchmark does not change that, but any commercial route does, so retraining
+this head on data without the obligation belongs in the same conversation --
+and as the verified terms below show, it is the same conversation as the
+benchmark's own licence problem.</p>
+<h2 id="the-terms-as-actually-read">The terms, as actually read<a class="headerlink" href="#the-terms-as-actually-read" title="Permanent link">&para;</a></h2>
+<p>These were read from the publishers and repositories rather than from
+summaries, on 23 December 2026. The pattern is consistent and it is not the
+one the model cards assume: the obstacle is almost never a restrictive
+licence. It is the <strong>absence</strong> of any licence on the data, which is not the
+same thing and does not permit redistribution either.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Code terms</th>
+<th>Data terms</th>
+<th>Redistribution</th>
+<th>Reachable 23 Dec 2026</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PDB coordinates (wwPDB, RCSB)</td>
+<td>n/a</td>
+<td><strong>CC0 1.0 Universal</strong></td>
+<td>Permitted, commercial included</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>NetSurfP-2.0 sets (CB513, TS115, CASP12)</td>
+<td>not stated</td>
+<td><strong>not stated</strong></td>
+<td>No grant</td>
+<td>yes, all three fetched</td>
+</tr>
+<tr>
+<td>DeepSol</td>
+<td>MIT</td>
+<td><strong>not stated</strong> (Zenodo: "Other (Open)")</td>
+<td>No grant for the data</td>
+<td><strong>yes, via Zenodo only</strong></td>
+</tr>
+<tr>
+<td>PEER</td>
+<td>Apache 2.0</td>
+<td><strong>not stated</strong></td>
+<td>No grant</td>
+<td><strong>no — bucket deleted</strong></td>
+</tr>
+<tr>
+<td>SoluProt datasets</td>
+<td>service terms: academic, non-commercial</td>
+<td><strong>not stated</strong></td>
+<td>No grant</td>
+<td><strong>no — 404</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Availability turned out to be the binding constraint after all, just not through
+licensing.</strong> Two of the three solubility routes are simply gone. PEER's codebase
+points at <code>miladeepgraphlearningproteindata.s3.us-east-2.amazonaws.com</code>, which now
+answers <code>NoSuchBucket</code>; the SoluProt data archives answer 404. Only the DeepSol
+deposit on Zenodo is still live, as a single 97 MB archive, and it is reachable
+by DOI rather than by the project's own URLs.</p>
+<p>That is an argument for the recompute-and-rebuild pattern beyond the licence
+question. A fetch script pinned to a DOI survives a lab changing its web host;
+a URL in a README does not. It is also why the record below names the archive's
+sha256 — anyone re-running this will likely be fetching from a different place
+than this run did.</p>
+<h3 id="solubility-the-result">Solubility: the result<a class="headerlink" href="#solubility-the-result" title="Permanent link">&para;</a></h3>
+<p><strong>AUROC 0.5854 over 1,980 sequences, where a coin flip scores 0.500.</strong> AUPRC
+0.5760 against a 0.5015 base rate. With a cut, which DeepSol's own metrics
+require: accuracy 0.5626 and MCC +0.1256 at 50%, rising only to 0.5697 and
++0.1417 at the best achievable cut — and that cut was fitted on these labels,
+so it is an upper bound rather than a result. DeepSol's abstract reports
+accuracy 0.77 and MCC 0.55 on this set.</p>
+<p><strong>On the only external data that exists, this head barely orders proteins at
+all.</strong> The quantity mismatch below is real and it is not a get-out: eSOL
+cell-free percentages against binary recombinant expression is not a like-for-
+like test, and a head could score 0.58 here while being sound on its own task.
+But 0.58 is weak even read as the weaker claim, that the head ranks proteins by
+a <em>related</em> property, which was the only claim this comparison was ever able to
+support.</p>
+<p><strong>A second problem the run exposed, independent of the benchmark.</strong> The
+predicted percentages span <strong>−21.7 to 116.6</strong>. A solubility percentage below
+zero or above one hundred is not a value with a meaning, and the head emits
+both. Nothing clamps the regression output to the range its units define.</p>
+<p>What else is settled:</p>
+<ul>
+<li><strong>Source.</strong> DeepSol's Zenodo deposit, DOI 10.5281/zenodo.1162886, one file
+  <code>sameerkhurana10/DSOL_rv0.2-v0.3.zip</code>, 97,476,980 bytes, sha256
+  <code>dbfba6b75083157aa321687a410c59ec3f807e81b4380901ec5b0f2cb1899849</code>.</li>
+<li><strong>Split confirmed by arithmetic rather than by trust.</strong> The label files are
+  one byte pair per line, so <code>test_tgt</code> at 3,998 bytes is 1,999 labels,
+  <code>train_tgt</code> at 124,956 is 62,478 and <code>val_tgt</code> at 13,884 is 6,942 — the split
+  this page already named. The test labels are 999 insoluble and 1,000 soluble.</li>
+<li><strong>A discrepancy worth recording, not resolving.</strong> The DeepSol paper describes
+  its test set as "1000 soluble and 1001 insoluble protein sequences", which is
+  2,001. The distributed archive holds 1,999 and PEER's description agrees with
+  the archive. The two agree with each other and differ from the paper by two
+  insoluble sequences. Nothing here depends on which is right, but a reader
+  comparing counts should know they do not match.</li>
+<li><strong>19 of the 1,999 cannot be scored at all</strong>, being longer than the embedding
+  model's 1024-residue limit, which this head cannot window around. They are 12
+  insoluble and 7 soluble, leaving 1,980 at 993 soluble to 987 insoluble. The
+  exclusion is declared in the output rather than hidden, because DeepSol scored
+  the whole set and this head cannot.</li>
+<li><strong>Reproduce</strong> with <code>scripts/bench_solubility.py score</code>, which carries its own
+  self-test and refuses on a constant score rather than reporting 0.5.</li>
+</ul>
+<p><strong>The comparison will not be like for like, and the script says so with every
+number it prints.</strong> This head predicts a continuous eSOL percentage from an
+<em>E. coli</em> cell-free system; these labels are binary recombinant expression
+outcomes. A good score is evidence the head orders proteins by a related
+property, not that it competes at DeepSol's task.</p>
+<p>One published figure is quotable and one is not. DeepSol's abstract was read
+directly and reports accuracy 0.77 and MCC 0.55 on this set, unattributed to a
+variant. The per-variant table was reachable only through a generated summary
+rather than the paper's own text, so those numbers are <strong>not</strong> quoted here or in
+the script. Whether the paper reports an AUROC for this set at all is still
+unconfirmed.</p>
+<p>Two things follow. Where a dataset carries no licence, scoring on it locally
+and publishing only the number and the script is the established norm and is
+what this project will do. But no grant means no redistribution, and for a
+commercial route it means the position is unresolved rather than permitted.</p>
+<h3 id="burial-clear-and-clear-commercially">Burial: clear, and clear commercially<a class="headerlink" href="#burial-clear-and-clear-commercially" title="Permanent link">&para;</a></h3>
+<p>The route is fully licensed end to end, which is the best outcome available
+and better than the model card currently implies.</p>
+<ul>
+<li><strong>The coordinates are CC0 1.0.</strong> Both the wwPDB and RCSB policy pages state
+  it, attribution is encouraged rather than required, no commercial
+  restriction is mentioned, and bulk access is documented over HTTPS from
+  <code>files.rcsb.org</code> and over rsync, with no stated rate limit.</li>
+<li><strong>The identifiers are already in hand.</strong> The NetSurfP-2.0 test files are
+  downloadable from DTU with no registration and no licence request, and the
+  page states they contain "an array of pdb/chain ids". So the set can be
+  named from them and the ground truth recomputed, without redistributing
+  anything of theirs.</li>
+</ul>
+<p>The two-number design this makes possible is worth more than either number
+alone: score against their stored RSA for exact comparability with published
+figures, and against RSA recomputed here from CC0 coordinates for a figure
+anyone can rebuild. <strong>Report both, and report the gap between them</strong>, because
+that gap measures how much of a comparison is convention rather than skill.</p>
+<h3 id="solubility-the-licence-position-is-worse-than-the-missing-benchmark">Solubility: the licence position is worse than the missing benchmark<a class="headerlink" href="#solubility-the-licence-position-is-worse-than-the-missing-benchmark" title="Permanent link">&para;</a></h3>
+<p>Everything is downloadable and nothing is licensed.</p>
+<ul>
+<li>The SoluProt data is live at the lab's own download page, as
+  <code>soluprot_data.zip</code> (training and test sets) and <code>nesg.zip</code> (the original
+  NESG data). No licence or terms accompany either.</li>
+<li>The service terms are academic and non-commercial, and restrict
+  transferring "the output of the Service" to third parties, with commercial
+  licensing pointed at a separate company. Those terms are written about the
+  web service, not the downloads, so they do not govern the datasets -- but
+  they say plainly what posture the licensor takes.</li>
+<li>DeepSol's code is MIT and its data is unlabelled; PEER's code is Apache 2.0
+  and its solubility data is fetched at runtime from an S3 bucket with no
+  terms attached. PEER's split is DeepSol's: 62,478 train and 6,942
+  validation sum exactly to DeepSol's 69,420 post-filtering sequences, with
+  1,999 test.</li>
+</ul>
+<p><strong>Provenance, now confirmed and worth knowing.</strong> The SoluProt test set comes
+from the NESG pipeline (Price et al. 2011, 9,644 proteins), 3,100 sequences,
+balanced. Its expression and solubility levels <strong>were not in TargetTrack and
+were supplied to the SoluProt authors by personal communication</strong> from the
+original study's author. The training set comes from TargetTrack, a PSI
+service that has since been retired. So the public chain of title for these
+labels is thinner than a citation makes it look.</p>
+<p>The consequence for this project: a research figure on solubility is
+obtainable now and should be published with its status stated. A commercially
+clean solubility head is a different task, and it is the same task as removing
+the eSOL share-alike -- retraining on data whose terms are known. Those two
+should be done together or not at all.</p>
+<h2 id="the-harness">The harness<a class="headerlink" href="#the-harness" title="Permanent link">&para;</a></h2>
+<p><code>scripts/bench_burial.py</code> is the accessibility half, and it follows
+<code>validate_caid.py</code>: deliberately Python, deliberately sharing no code with the
+Rust that produces the predictions, because a checker written in the same
+language against the same types mostly checks that the code equals itself.</p>
+<div class="language-text highlight"><pre><span></span><code>python scripts/bench_burial.py inspect  CB513_HHblits.npz
+python scripts/bench_burial.py prepare  CB513_HHblits.npz outdir/
+python scripts/bench_burial.py score    outdir/reference.csv predictions.csv --set CB513
+</code></pre></div>
+<p><code>prepare</code> turns a NetSurfP-2.0 archive into a FASTA to predict on and a
+reference table; <code>score</code> compares a <code>predict --task burial --format csv</code> run
+against it. It downloads nothing and vendors nothing: the archive is fetched
+by hand and only numbers come back.</p>
+<h3 id="why-it-scores-against-their-accessibility-not-ours">Why it scores against their accessibility, not ours<a class="headerlink" href="#why-it-scores-against-their-accessibility-not-ours" title="Permanent link">&para;</a></h3>
+<p>This is the design decision the licence reading forced, and it is the opposite
+of what this page first proposed. The NetSurfP-3.0 paper states its metric --
+"For relative surface accessibility (RSA), we calculated the Pearson
+correlation coefficient (PCC)" -- and gives the figures to beat. It does
+<strong>not</strong> state which table of maximum accessible area normalises its ground
+truth, which program computed the absolute areas, or whether they were
+computed on the isolated chain or in a complex. All three move an RSA number.</p>
+<p>So a ground truth recomputed here could not be distinguished from a worse
+model, and the first plan on this page -- recompute everything, compare to
+their published figure -- would have produced a number that looked like a
+result and meant nothing. Scoring against the accessibility values in their
+own archive bakes their conventions into the reference and makes the
+comparison like for like. The recomputed arm stays, as a second reference in
+the same shape, and <strong>the gap between the two numbers is the result worth
+publishing</strong>, because it measures how much of a comparison is convention
+rather than skill, and nobody else reports it.</p>
+<h3 id="two-things-it-will-not-do">Two things it will not do<a class="headerlink" href="#two-things-it-will-not-do" title="Permanent link">&para;</a></h3>
+<p><strong>Guess.</strong> The feature indices come from DTU's own dataset description and
+have not been checked against a real archive, because none has been
+downloaded. Every assumption is asserted at runtime and the script refuses
+rather than return a number: a one-hot block that is not where it should be,
+padding inside a sequence, a mask that is not 0/1, an accessibility column on
+an absolute rather than relative scale, a residue that disagrees between
+reference and prediction, an evaluated residue with no prediction, and a
+constant input that would otherwise report a correlation of zero. All seven
+refusals are exercised; the arithmetic is checked against numpy and against
+hand-worked cases by <code>self-test</code>.</p>
+<p><strong>Report one number.</strong> It prints Pearson beside Spearman, because the
+published figures are Pearson and this project's model cards are Spearman, and
+quoting one against the other would flatter or damn the head for no reason. It
+prints pooled and per-target averages both, because the paper does not say
+which of those its figure is.</p>
+<h3 id="what-the-archive-turned-out-to-contain">What the archive turned out to contain<a class="headerlink" href="#what-the-archive-turned-out-to-contain" title="Permanent link">&para;</a></h3>
+<p><code>CB513_HHblits.npz</code> was downloaded from DTU (23,006,934 bytes, sha256
+<code>88908e2d…c6d2e2</code>) into <code>datasets/cache/</code>, which is ignored by git: fetched,
+not vendored. It is 513 targets by 874 positions by 68 features, and
+<code>check-layout</code> now asserts all of the following against it rather than
+trusting the dataset description:</p>
+<ul>
+<li><strong>Column 50 is the valid-position mask</strong>, 144,360 residues over 513 targets,
+  and padding is always trailing. The first attempt inferred length from the
+  one-hot block and refused on the first target, correctly: CB513 contains
+  positions inside a sequence with no one-hot bit at all, which are
+  non-standard residues rather than padding. They are now read as <code>X</code>.</li>
+<li><strong>Column 52 is the evaluation mask</strong>, 84,336 residues -- which is the CB513
+  size usually quoted, so the mask is the right column. <strong>Two of the 513
+  targets (<code>1rsy-A</code>, <code>2alp-A</code>) are masked out entirely.</strong> An earlier version
+  treated an all-zero mask as "no mask, so score everything" and silently put
+  350 excluded residues back. Whether a mask means anything is a property of
+  the archive, not of one target, and it is now decided that way.</li>
+<li><strong>Their relative accessibility is <code>clip(ASA / max, 1.0)</code></strong>, exactly: below
+  the cap the identity holds to 1e-9, and all 1,785 residues above it are
+  stored as exactly 1.0. This project's own accessibility is not clipped and
+  reaches about 1.2.</li>
+<li><strong>Column 67 carries the per-residue maximum that normalises it</strong>, one
+  distinct value per residue type.</li>
+</ul>
+<p>That last point is the useful one. <strong>The normalisation table the paper does
+not state is recoverable from the archive</strong>, and it is <em>not</em> the Tien et al.
+(2013) theoretical table this project uses. It is smaller throughout and
+unevenly so -- the ratio runs from 0.747 for aspartate to 0.939 for isoleucine,
+averaging 0.831 -- so the two conventions disagree in a residue-dependent way
+that no single scale factor undoes.</p>
+<p>This settles the question that shaped the harness. A figure computed against a
+recomputed ground truth could not have been compared with the published one,
+and now there is a measurement of why rather than an argument about it. It
+also gives a cleaner second arm than the original plan: <code>--convention tien</code>
+renormalises <em>their</em> absolute areas by <em>our</em> maxima, which isolates the
+convention exactly -- same areas, same chain, same program, different divisor --
+where recomputing from coordinates would have confounded the convention with
+the DSSP version and the chain context at the same time. Recomputing from
+coordinates remains worth doing as a third arm, for what it isolates in turn.</p>
+<h2 id="the-result-on-all-three-sets">The result, on all three sets<a class="headerlink" href="#the-result-on-all-three-sets" title="Permanent link">&para;</a></h2>
+<p>Scored against NetSurfP's own accessibility values. Pearson, because that is
+what their Table 2 reports.</p>
+<table>
+<thead>
+<tr>
+<th>Set</th>
+<th>Targets</th>
+<th>Residues</th>
+<th>This head (pooled)</th>
+<th>NetSurfP-2.0</th>
+<th>NetSurfP-3.0</th>
+<th>Gap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CB513</td>
+<td>511</td>
+<td>84,336</td>
+<td><strong>0.749</strong></td>
+<td>0.791</td>
+<td>0.793</td>
+<td>−0.04</td>
+</tr>
+<tr>
+<td>TS115</td>
+<td>115</td>
+<td>29,704</td>
+<td><strong>0.583</strong></td>
+<td>0.771</td>
+<td>0.776</td>
+<td>−0.19</td>
+</tr>
+<tr>
+<td>CASP12</td>
+<td>21</td>
+<td>7,256</td>
+<td><strong>0.440</strong></td>
+<td>0.728</td>
+<td>0.707</td>
+<td>−0.29</td>
+</tr>
+</tbody>
+</table>
+<p>Per target rather than pooled: 0.720, 0.531 and 0.410. Pooled Spearman: 0.757,
+0.549 and 0.356.</p>
+<p><strong>The number is not the result. The spread is.</strong> Had only CB513 been run, this
+page would have reported a head 0.05 off the state of the art, which is a
+respectable finding and would have been misleading. The gap widens from 0.05 to
+0.20 to 0.31 across the three sets, and NetSurfP's own figures barely move
+across the same three (0.791, 0.771, 0.728). Whatever makes the later sets
+harder costs this head about five times what it costs them.</p>
+<h3 id="what-does-not-explain-it">What does not explain it<a class="headerlink" href="#what-does-not-explain-it" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Length.</strong> CB513 averages 282 residues and TS115 averages 258 -- TS115 is
+  the <em>shorter</em> set, and it scores 0.16 worse.</li>
+<li><strong>Windowing past the embedder's 1024-residue limit.</strong> It touches one target
+  in TS115 and one in CASP12, and none at all in CB513.</li>
+<li><strong>Chain context or complex membership.</strong> CB513 has <em>more</em> chains that are
+  not chain A (40%) than TS115 (13%) or CASP12 (29%).</li>
+<li><strong>The normalisation convention.</strong> Renormalising by the Tien maxima moves
+  CB513 by 0.0007, TS115 by 0.0002 and CASP12 by 0.012.</li>
+</ul>
+<h3 id="what-does-not-explain-it-either-relatedness-to-the-training-data">What does not explain it either: relatedness to the training data<a class="headerlink" href="#what-does-not-explain-it-either-relatedness-to-the-training-data" title="Permanent link">&para;</a></h3>
+<p>Two explanations were offered for the spread before it was measured properly:
+training leakage, then a domain-of-applicability limit phrased as "competent on
+the kind of protein CATH classifies". <strong>Both are now ruled out</strong>, and the second
+by the cleanest test available.</p>
+<p><code>mmseqs</code> release <code>20-ae60e</code> was installed and each set searched against all
+123,251 CATH 4.4 S100 domain sequences, at the same <code>--min-seq-id 0.3 -c 0.8</code>
+the burial build clustered with. The CATH files were checksum-verified against
+<code>sources.lock</code>, so these are the bytes the training pipeline used. That gave an
+<em>upper bound</em> on contamination, because only a sampled subset of CATH reaches
+the training split.</p>
+<p>The bound has since been replaced by a direct count. The built dataset carries
+its training sequences, so the three sets were re-searched against exactly the
+7,363 domains the current head trained on, at the same thresholds. No inference
+is needed:</p>
+<table>
+<thead>
+<tr>
+<th>Set</th>
+<th>Targets</th>
+<th>With a <em>training</em> relative</th>
+<th>Median identity of best hit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CB513</td>
+<td>511</td>
+<td>25.4% (130)</td>
+<td>0.578</td>
+</tr>
+<tr>
+<td>TS115</td>
+<td>115</td>
+<td>6.1% (7)</td>
+<td>0.986</td>
+</tr>
+<tr>
+<td>CASP12</td>
+<td>21</td>
+<td><strong>0.0%</strong> (0)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Not one of CASP12's 21 targets has a single relative at 30% identity and 80%
+coverage among the training domains -- nor, by the earlier search, anywhere in
+CATH at all.</p>
+<p><strong>The ablation.</strong> Scoring CB513 over only the 381 targets with <em>no</em> training
+relative -- 64,820 residues -- gives <strong>0.7407 Pearson against 0.7492 for the
+full set</strong>. Relatedness is worth about 0.008 Pearson: it flatters the easy set
+slightly, and cannot account for a gap of 0.29.</p>
+<p>This is a change of sign worth recording. The same ablation run against the
+earlier 751-domain head <em>raised</em> the score (0.7425 against 0.7391), which was
+reported here as relatedness explaining none of the advantage. With a tenfold
+larger training pool the effect became small and positive, which is the
+direction one should expect. The conclusion is unchanged in substance --
+contamination does not explain the spread, and CASP12 is clean by construction
+-- but the earlier null result was a property of a thin training set, not a
+general finding, and is corrected rather than quietly left standing.</p>
+<h3 id="the-profile-hypothesis-tested-and-refuted">The profile hypothesis, tested and refuted<a class="headerlink" href="#the-profile-hypothesis-tested-and-refuted" title="Permanent link">&para;</a></h3>
+<p>The archives carry the HHblits profiles themselves, at columns 20:40, which sum
+to exactly 1.000 at every valid position. That allows the hypothesis to be
+tested directly rather than argued: take one trivial model -- Kyte-Doolittle
+hydrophobicity, no training, no parameters -- and give it the single sequence in
+one arm and the alignment profile in the other. Any difference is attributable
+to the representation alone.</p>
+<table>
+<thead>
+<tr>
+<th>Set</th>
+<th>Single sequence</th>
+<th>Profile</th>
+<th>Profile's gain</th>
+<th>Alignment depth (cols 47:50)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CB513</td>
+<td>−0.410</td>
+<td>−0.467</td>
+<td>0.057</td>
+<td>0.585, 0.416</td>
+</tr>
+<tr>
+<td>TS115</td>
+<td>−0.388</td>
+<td>−0.436</td>
+<td>0.048</td>
+<td>0.620, 0.457</td>
+</tr>
+<tr>
+<td>CASP12</td>
+<td>−0.293</td>
+<td>−0.329</td>
+<td>0.037</td>
+<td>0.689, 0.489</td>
+</tr>
+</tbody>
+</table>
+<p>The hypothesis predicted the profile's advantage would <em>grow</em> on the sets with
+fewer homologues. It shrinks, from 0.057 to 0.037. And the premise was wrong
+too: CASP12's alignment depth is not lower than CB513's, it is slightly
+<em>higher</em>. Those targets have plenty of sequence homologues -- HHblits searches
+databases orders of magnitude larger than CATH -- what they lack is a CATH
+structural relative. <strong>The profile hypothesis is refuted.</strong></p>
+<h3 id="what-the-baseline-did-reveal">What the baseline did reveal<a class="headerlink" href="#what-the-baseline-did-reveal" title="Permanent link">&para;</a></h3>
+<p>The trivial model is the useful part of that experiment, because it has no
+capacity to overfit, no training data and no representation to blame.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>CB513</th>
+<th>TS115</th>
+<th>CASP12</th>
+<th>Retained</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trivial hydrophobicity</td>
+<td>0.410</td>
+<td>0.388</td>
+<td>0.293</td>
+<td><strong>71.5%</strong></td>
+</tr>
+<tr>
+<td>This head</td>
+<td>0.749</td>
+<td>0.583</td>
+<td>0.440</td>
+<td><strong>58.7%</strong></td>
+</tr>
+<tr>
+<td>NetSurfP-2.0</td>
+<td>0.791</td>
+<td>0.771</td>
+<td>0.728</td>
+<td><strong>92.0%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Two things follow, and together they are the conclusion of this investigation.</p>
+<p><strong>Part of the spread is intrinsic to the sets.</strong> A hydrophobicity lookup table
+loses 28.5% of its correlation from CB513 to CASP12. Nothing about that is a
+modelling failure; accessibility on those targets is simply less predictable
+from sequence composition for anything. So the spread was never entirely
+pathology, which is worth knowing before reading the rest.</p>
+<p><strong>But this head loses more than intrinsic difficulty accounts for, and
+NetSurfP loses less.</strong> Expressed as lift over the trivial baseline, this head
+goes from 1.83x on CB513 to 1.50x on CASP12, while NetSurfP goes from 1.93x to
+<strong>2.48x</strong>. As the problem gets harder, NetSurfP extracts progressively more
+than hydrophobicity alone, and this head extracts progressively less.</p>
+<p><strong>So the honest characterisation is that this head adds least where it is
+needed most.</strong> On the easy set it is close to the state of the art; on the hard
+set it is closer to a lookup table than to NetSurfP. That is a statement about
+the head, not about the benchmark, and it is the first one in this
+investigation that survives its own test.</p>
+<h3 id="what-it-points-at-and-what-it-rules-out-as-a-fix">What it points at, and what it rules out as a fix<a class="headerlink" href="#what-it-points-at-and-what-it-rules-out-as-a-fix" title="Permanent link">&para;</a></h3>
+<p>It does not point at the input representation, since profiles were just
+refuted. The remaining candidates were capacity and training breadth: this is a
+small network on <em>frozen</em> ESM-2 embeddings, where NetSurfP-2.0 was trained end
+to end on 10,337 proteins. A frozen representation can only expose what it
+already encodes, and 751 domains was thin coverage of fold space.</p>
+<p><strong>Training breadth has since been tested directly and is also ruled out</strong> --
+see "Ten times the data, and what it bought" below. What survives both tests is
+the frozen representation and the head's capacity.</p>
+<p>That made the candidate remedies, in order: more training data and broader
+fold coverage; unfreezing the embedder or taking a larger one; and a target
+definition closer to the one being evaluated. Adding profile features, which
+would have been the obvious move an hour earlier, is the one option the
+evidence argues against. The first remedy on that list has now been tried.</p>
+<h3 id="ten-times-the-data-and-what-it-bought">Ten times the data, and what it bought<a class="headerlink" href="#ten-times-the-data-and-what-it-bought" title="Permanent link">&para;</a></h3>
+<p>The cheapest hypothesis was the first to test. <code>SAMPLE</code> in
+<code>datasets/opendna-data/src/datasets/burial.rs</code> was raised from 1200/150/150
+domains to 12000/1500/1500 and the dataset rebuilt, giving <strong>7,363 training
+domains and 1,023,468 labelled residues</strong> against 751 and roughly 111,000. The
+head was retrained with every other setting held fixed -- same embedder, same
+optimiser, learning rate, batch size and seed -- so the data is the only
+changed variable.</p>
+<p><strong>How much breadth that actually bought, counted properly.</strong> Domains are not
+independent units. <code>structures</code> splits on connected components over CATH
+topology and 30% identity clusters, and burial inherits those splits rather
+than re-deriving them, so the right denominator is components. Both samples
+were measured against <code>structures</code>' <code>split_group</code> column:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Old sample</th>
+<th>New sample</th>
+<th>Growth</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Training domains</td>
+<td>751</td>
+<td>7,363</td>
+<td>9.80x</td>
+</tr>
+<tr>
+<td>Sequence clusters at 30% / 80%</td>
+<td>--</td>
+<td>4,118</td>
+<td>--</td>
+</tr>
+<tr>
+<td><strong>Independent split components</strong></td>
+<td><strong>181</strong></td>
+<td><strong>547</strong></td>
+<td><strong>3.02x</strong></td>
+</tr>
+<tr>
+<td>CATH topologies</td>
+<td>202</td>
+<td>580</td>
+<td>2.87x</td>
+</tr>
+<tr>
+<td>Components available in the pool</td>
+<td>1,006</td>
+<td>1,006</td>
+<td>--</td>
+</tr>
+</tbody>
+</table>
+<p>The old sample was reproduced exactly for this, not estimated: <code>sample()</code>
+shuffles with a fixed seed and takes a prefix, so <code>--max-domains 1500</code> yields
+1200/150/150 and rebuilt the old dataset to the row -- 751/95/93. Its domains
+and its components are both strict subsets of the new ones.</p>
+<p>So this experiment tested a <strong>3x rise in independent fold coverage</strong>, alongside
+a 9.9x rise in labelled residues. That is the honest description of it, and it
+bounds the conclusion below. It also bounds the remedy: only <strong>1.84x</strong> more
+components exist in the pool before CATH is exhausted, so no amount of further
+sampling can repeat even this experiment's breadth increase.</p>
+<p>Three controls are worth stating before the numbers, because each of them could
+have produced a difference that was not about data volume:</p>
+<ul>
+<li>The old 939 annotated domains are a <strong>strict subset</strong> of the new 9,242. The
+  embedding step reported "8229 to embed, 939 already cached", which is a
+  direct check rather than an assumption. This is more of the same population.</li>
+<li>The buried fraction held at <strong>52.7% against 52.8%</strong>, so the label
+  distribution did not shift.</li>
+<li>The before-picture was re-measured <strong>on the same GPU</strong> the retrained head was
+  scored on. Moving the baseline from CPU to GPU changed all three external
+  Pearson figures by less than 0.0001, so the device is not a confound.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>751 domains</th>
+<th>7,363 domains</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Labelled residues, training split</td>
+<td>~111,000</td>
+<td>1,023,468</td>
+<td>9.2x</td>
+</tr>
+<tr>
+<td>Held-out Pearson</td>
+<td>0.7206</td>
+<td><strong>0.7555</strong></td>
+<td>+0.035</td>
+</tr>
+<tr>
+<td>Held-out Spearman</td>
+<td>0.7372</td>
+<td><strong>0.7697</strong></td>
+<td>+0.033</td>
+</tr>
+<tr>
+<td>Held-out MAE</td>
+<td>0.1154</td>
+<td><strong>0.1062</strong></td>
+<td>−8%</td>
+</tr>
+<tr>
+<td>CB513</td>
+<td>0.7391</td>
+<td><strong>0.7492</strong></td>
+<td>+0.010</td>
+</tr>
+<tr>
+<td>TS115</td>
+<td>0.5739</td>
+<td><strong>0.5831</strong></td>
+<td>+0.009</td>
+</tr>
+<tr>
+<td>CASP12</td>
+<td>0.4163</td>
+<td><strong>0.4395</strong></td>
+<td>+0.023</td>
+</tr>
+<tr>
+<td>CASP12 Spearman</td>
+<td>0.3560</td>
+<td><strong>0.3796</strong></td>
+<td>+0.024</td>
+</tr>
+<tr>
+<td>CASP12, 90% interval coverage</td>
+<td>0.654</td>
+<td>0.644</td>
+<td>−0.010</td>
+</tr>
+<tr>
+<td>CASP12 half-width needed at 90%</td>
+<td>±0.4473</td>
+<td>±0.4466</td>
+<td>−0.0007</td>
+</tr>
+<tr>
+<td>Held-out Pearson retained on CASP12</td>
+<td>57.8%</td>
+<td>58.2%</td>
+<td>+0.4pt</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The hypothesis is refuted over the range the data allows, and the shape of
+the refutation is the useful part.</strong> Held-out accuracy improved by 0.035
+Pearson. The external sets improved by 0.010, 0.009 and 0.023 -- real, and
+kept, but roughly a fifteenth of the 0.29 CASP12 gap in exchange for 9.9x the
+labelled residues and 3x the independent components. The fraction of held-out
+accuracy surviving the move to CASP12 did not move at all. More data bought
+accuracy and bought no generalisation.</p>
+<p>The qualifier matters and is not a hedge. This did not test a tenfold increase
+in fold breadth; it tested a threefold one. What makes the conclusion hold
+anyway is that the pool cannot supply a tenfold one -- 1,006 components exist
+and 547 are already covered -- so the untested part of the hypothesis is also
+the unreachable part. Within what CATH can give, breadth is not the lever.</p>
+<p>Calibration did worse than that. Out-of-domain interval coverage did not
+improve, and on CASP12 it fell slightly; the half-width CASP12 would have
+needed is unchanged to three decimal places. Because held-out error fell while
+out-of-domain error did not, the MAE inflation on CASP12 <strong>grew from 72% to
+83%</strong>. Accuracy and calibration came apart, and only accuracy improved. A head
+that is better on average and no better calibrated out of domain is, for the
+uncertainty-propagation work this project plans, barely better at all.</p>
+<p>Two facts bound what more of the same would do:</p>
+<ul>
+<li>The head still peaked at <strong>epoch 2</strong> and overfitted steadily afterwards,
+  exactly as the 751-domain head peaked at epoch 4. Ten times the data did not
+  buy it more epochs before it began memorising, which is what a
+  capacity-limited model looks like rather than a data-limited one.</li>
+<li>The pool is close to exhausted in the dimension that matters. The 85,325
+  domains in the <code>structures</code> train split fall into only <strong>1,006 independent
+  components</strong>, of which 547 are already covered. Sampling all of CATH would
+  add at most 1.84x more folds, and mostly residues per fold.</li>
+</ul>
+<p>The retrained head was kept, because it is better on every external set and on
+every held-out metric. But it is recorded here as a negative result: the
+cheapest remedy is now closed off, for a few hours of compute, and the next one
+to try is unfreezing the embedder or taking a larger one.</p>
+<h2 id="the-intervals-checked-against-data-from-outside-for-the-first-time">The intervals, checked against data from outside for the first time<a class="headerlink" href="#the-intervals-checked-against-data-from-outside-for-the-first-time" title="Permanent link">&para;</a></h2>
+<p>A correlation is read by somebody assessing a method. An interval is read by
+somebody about to act on one number, so it is the figure that can do real
+damage if it is wrong. The burial head ships split-conformal intervals whose
+coverage was measured on a held-out split drawn from the same pool as its
+training data, and until now that is the only place they had been measured.</p>
+<table>
+<thead>
+<tr>
+<th>Nominal</th>
+<th>Half-width</th>
+<th>Held out</th>
+<th>CB513</th>
+<th>TS115</th>
+<th>CASP12</th>
+<th>Width needed on CASP12</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.50</td>
+<td>±0.0642</td>
+<td>0.444</td>
+<td>0.383</td>
+<td>0.333</td>
+<td>0.288</td>
+<td>±0.1468</td>
+</tr>
+<tr>
+<td>0.80</td>
+<td>±0.1590</td>
+<td>0.765</td>
+<td>0.647</td>
+<td>0.582</td>
+<td>0.525</td>
+<td>±0.3428</td>
+</tr>
+<tr>
+<td>0.90</td>
+<td>±0.2266</td>
+<td>0.877</td>
+<td>0.769</td>
+<td>0.701</td>
+<td><strong>0.644</strong></td>
+<td><strong>±0.4466</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Mean absolute error moves the same way: 0.1062 held out, then 0.1449 (+36%),
+0.1727 (+63%) and 0.1940 (+83%).</p>
+<p><strong>A band labelled 90% delivers 65% on a protein from outside the training
+pool.</strong> Reaching 90% on CASP12 would need ±0.447 on a 0 to 1 scale, which is
+most of the range — the honest reading being that the head knows very little
+about a novel protein's accessibility and the current band hides it.</p>
+<p>Two things make this worse than the correlation gap. The intervals were fitted
+by conformal prediction, which carries a guarantee <em>conditional on
+exchangeability</em>, and the model card already notes the splits are deliberately
+not exchangeable because they are clustered by sequence identity. The
+measurements above show what that costs once the test data comes from somewhere
+else entirely. And the project's own documentation tells users to act on these
+bands — "read the stability row before acting on a ddG" — which is the right
+instruction and makes the number's accuracy load-bearing.</p>
+<p>Reproduce with <code>scripts/bench_burial.py coverage &lt;reference&gt; &lt;predictions&gt;
+&lt;metadata&gt;</code>.</p>
+<h3 id="what-is-still-unrun">What is still unrun<a class="headerlink" href="#what-is-still-unrun" title="Permanent link">&para;</a></h3>
+<p>TS115, CASP12 and the overlap check were all unrun when this was written and
+have since been done; what they found is above. What remains unrun is <strong>the
+third arm that recomputes accessibility from coordinates</strong> with this project's
+own DSSP, which is the one that would separate convention from skill, and
+<strong>fold-level homology</strong> between these sets and the training domains. Sequence
+overlap is now counted directly and is small; shared ancestry above the
+sequence level is not bounded by anything measured here.</p>
+<p>Verified: the arithmetic against numpy, the masking, the alignment checks, all
+refusals against synthetic archives, every layout fact against the real
+archive, and the installation that produced the predictions (<code>selftest</code>, 18
+passed). CB513's 511 sequences took 4m27s on CPU and 23.9s on a CUDA GPU, and
+the two devices agreed on all three external Pearson figures to four decimal
+places.</p>
+<h2 id="what-done-looks-like">What done looks like<a class="headerlink" href="#what-done-looks-like" title="Permanent link">&para;</a></h2>
+<p>For each of the two heads:</p>
+<ul>
+<li>A figure on a set other published methods also report on, with their
+  figures quoted beside it and sourced to the paper that published them.</li>
+<li>The comparison stated in <a href="../VALIDATION/">VALIDATION.md</a> including where the
+  head loses, which on present evidence is the likely outcome for at least
+  one of them.</li>
+<li>A script that rebuilds the evaluation from its sources, so the number can
+  be checked rather than believed.</li>
+<li>Every mismatch declared: convention, target definition, label provenance,
+  and any overlap with training data.</li>
+</ul>
+<p>A figure that cannot be made comparable is published as not comparable, with
+the reason. That is the only outcome this page rules out: quoting an
+in-domain number as though it settled the question.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/dyber-pqc/OpenDNA" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

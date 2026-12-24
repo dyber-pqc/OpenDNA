@@ -263,6 +263,25 @@
   
   
     <li class="md-tabs__item">
+      <a href="../BENCHMARKS/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
       <a href="../SIGNING/" class="md-tabs__link">
         
   
@@ -403,6 +422,33 @@
     
   
     Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../BENCHMARKS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
   
 
     
@@ -975,16 +1021,43 @@ feature.</p>
 <p>Ordered by how much it would change what somebody can conclude from a result.</p>
 <h3 id="measurement">Measurement<a class="headerlink" href="#measurement" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>An external benchmark for solubility and accessibility.</strong> Neither has one.
-  For solubility the obstacle is real: the reference sets are behind terms
-  that forbid redistribution or belong to retired services. Saying there is no
-  number beats quoting the in-domain figure as though it were comparable, but
-  it is still a gap.</li>
-<li><strong>A CAID entry rather than a reimplementation.</strong> The 0.941 on CAID3
+<li><strong>An external benchmark for solubility and accessibility.</strong> Neither has one,
+  and the obstacle is access to files rather than modelling: the reference
+  sets are behind terms that forbid redistribution or belong to retired
+  services. Saying there is no number beats quoting the in-domain figure as
+  though it were comparable, but it is still a gap.</li>
+</ul>
+<p><strong>There is now a plan</strong>, in <a href="../BENCHMARKS/">BENCHMARKS.md</a>, and the two
+  heads need different things. Accessibility may not need anyone's files at
+  all: RSA is computed from coordinates, the PDB places no restriction on
+  reuse, and a list of accession codes is not a redistributable work, so the
+  ground truth can be recomputed with the DSSP already here and compared
+  against the figures NetSurfP-2.0 and 3.0 published for the same sets. What
+  has to be settled first is the RSA normalisation convention, the chain and
+  region definitions, the DSSP version, and the overlap with training data --
+  any one of them can make a comparison meaningless.</p>
+<p>Solubility is harder, and not for the reason assumed. Its ground truth is
+  experimental so nothing can be recomputed, and the available benchmarks
+  score a different quantity: binary soluble-or-not recombinant expression,
+  where this head predicts a continuous eSOL percentage from a cell-free
+  system. A comparison is worth making as a ranking check and must be
+  declared as one.</p>
+<p><strong>The terms have now been read</strong>, and they change the shape of the problem.
+  The obstacle is almost never a restrictive licence; it is the absence of
+  any licence on the data, which permits redistribution no more than a
+  restriction would. PDB coordinates are CC0 1.0, so accessibility is clear
+  end to end and clear commercially. Every solubility candidate -- DeepSol,
+  PEER, SoluProt -- ships code under MIT or Apache 2.0 with <strong>no stated terms
+  on the data at all</strong>, and the SoluProt test labels were supplied to its
+  authors by personal communication rather than through a licensed release.
+  Scoring locally and publishing the number and the script is fine for a
+  research figure. A commercially clean solubility head means retraining on
+  data whose terms are known, which is the same task as removing the eSOL
+  share-alike.
+- <strong>A CAID entry rather than a reimplementation.</strong> The 0.941 on CAID3
   Disorder-PDB was produced by running the published protocol against the
   reference file, independently recomputed in numpy, and is not an official
-  entry.</li>
-</ul>
+  entry.</p>
 <p><strong>CAID4 has closed.</strong> The organizers' own timeline gives a challenge start
   of 1 March 2026, a submission deadline of 30 June 2026 (already extended
   once, from 30 May), preliminary results on 1 December 2026 alongside CASP17,
