@@ -23,13 +23,13 @@ never fine-tuned, so each head is a few hundred kilobytes of weights over a
 | Head | Predicts | Honest out-of-domain performance |
 |---|---|---|
 | `disorder` | per-residue intrinsic disorder | AUROC 0.941 on CAID3 Disorder-PDB |
-| `burial` | per-residue relative solvent accessibility | Pearson 0.440 on CASP12 |
+| `burial` | per-residue relative solvent accessibility | Pearson 0.439 on CASP12 |
 | `solubility` | whole-protein solubility, *E. coli* cell-free | see model card |
 | `stability` | ΔΔG for a named point substitution | ~0.44 Spearman out of domain |
 
 Burial now has external figures on three sets, and the spread between them
 matters more than any one of them. Against NetSurfP's own accessibility
-values: **0.749 Pearson on CB513, 0.583 on TS115, 0.440 on CASP12**, where
+values: **0.749 Pearson on CB513, 0.583 on TS115, 0.439 on CASP12**, where
 NetSurfP-2.0 reports 0.791, 0.771 and 0.728. The gap widens from 0.04 to 0.19
 to 0.29 while theirs barely moves.
 
@@ -49,7 +49,7 @@ a direct count, not an upper bound inferred from the whole of CATH. 25.4% of
 CB513's targets have a training relative (130 of 511), 6.1% of TS115's (7 of
 115), and none at all of CASP12's (0 of 21). Scoring CB513 over only the 381
 targets with *no* relative gives 0.7407 against 0.7492 for the whole set, so
-relatedness is worth about 0.008 Pearson — enough to flatter the easy set
+relatedness is worth about 0.009 Pearson — enough to flatter the easy set
 slightly, nowhere near enough to account for a 0.29 gap. CASP12 has no
 training relative at all, so the lowest figure here is also the cleanest.
 
@@ -356,14 +356,16 @@ is the sample size and the row count is not, and until now only the row count
 appeared. The model cards now give both.
 
 **Burial's figure in that first column was wrong until now, and the error was
-the exact one this section exists to warn about.** The manifest reports one
-"group" per burial domain, because the builder passes `domain_id` as the group
-id and inherits its split guarantee from `structures` rather than re-deriving
+the exact one this section exists to warn about.** The manifest reported one
+"group" per burial domain, because the builder passed `domain_id` as the group
+id and inherited its split guarantee from `structures` rather than re-deriving
 it. So the published 751 was a domain count wearing a group label. The real
 unit is the connected component over CATH topology and 30% identity cluster
 that `structures` splits on, and burial's training domains cover **547 of the
-1,006** such components — 181 before the retrain. The column above now carries
-the component count. It is a smaller number than the one this project had been
+1,006** such components — 181 before the retrain. The builder now carries
+`split_group` through and reports that count, so the manifest, the dataset
+card and the column above all say 547 and the model card derives it rather
+than asserting it. It is a smaller number than the one this project had been
 quoting, and it is the honest one.
 
 The cross-head pattern then invites an obvious reading — that independent

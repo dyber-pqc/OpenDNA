@@ -55,6 +55,7 @@ behind. Run `inspect` first; if the layout differs, the indices are flags.
 """
 
 import csv
+import json
 import sys
 from collections import Counter
 
@@ -362,6 +363,248 @@ def score(reference_path, predictions_path, label=None):
     return 0
 
 
+# Figures measured by other commands of this script, or by the runs recorded in
+# docs/BENCHMARKS.md, which `report` needs in order to state what they mean.
+#
+# They are here rather than in the card's prose because a number in a published
+# card should sit next to the command that produces it. Each line names that
+# command; re-running it is how you check this block has not gone stale.
+MEASURED = {
+    # `bench_burial.py baseline <archive>` -- Kyte-Doolittle hydrophobicity,
+    # no training and no parameters.
+    "baseline_pearson": {"CB513": 0.410, "TS115": 0.388, "CASP12": 0.293},
+    # `bench_burial.py score` against reference_tien.csv instead of
+    # reference.csv: how much the per-residue maximum convention moves it.
+    "convention_delta": {"CB513": 0.0007, "TS115": 0.0002, "CASP12": 0.012},
+    # Targets longer than the embedder's 1024-residue limit, covered by
+    # overlapping windows; from the predict run's own log.
+    "windowed_targets": {"CB513": 0, "TS115": 1, "CASP12": 1},
+    # `mmseqs easy-search <set> <training sequences>` at 30% identity and 80%
+    # coverage, the same parameters the dataset build clusters with.
+    "with_training_relative": {
+        "CB513": (130, 511, 25.4),
+        "TS115": (7, 115, 6.1),
+        "CASP12": (0, 21, 0.0),
+    },
+    # CB513 restricted to the targets with no training relative.
+    "cb513_ablation": {"targets": 381, "pearson": 0.7407},
+    # The same trivial model given an alignment profile rather than a single
+    # sequence: how much the profile is worth on each set.
+    "profile_gain": {"CB513": 0.057, "TS115": 0.048, "CASP12": 0.037},
+    # The 751-domain head this one replaced, scored by this script on the same
+    # three archives.
+    "previous_head": {
+        "domains": 751,
+        "pearson": {"CB513": 0.7391, "TS115": 0.5739, "CASP12": 0.4163},
+        "residue_multiple": 9.9,
+    },
+    # Hoie et al., NAR 2022: the training set NetSurfP-2.0 was fitted on, end
+    # to end rather than on frozen embeddings.
+    "netsurfp_training_proteins": 10337,
+    # `bench_burial.py coverage <reference> <predictions> <metadata>` for each
+    # set: what the 90% conformal band actually covers out of domain, the
+    # half-width that would have reached 90%, and the error on that set.
+    "interval_coverage_90": {
+        "CB513": {"achieved": 0.769, "needed_half_width": 0.3471, "mae": 0.1449},
+        "TS115": {"achieved": 0.701, "needed_half_width": 0.4188, "mae": 0.1727},
+        "CASP12": {"achieved": 0.644, "needed_half_width": 0.4466, "mae": 0.1940},
+    },
+}
+
+
+def _count_word(n):
+    """Small counts read better as words in a sentence than as digits."""
+    return {0: "no", 1: "one", 2: "two", 3: "three"}.get(n, str(n))
+
+
+def _set_figures(reference_path, predictions_path):
+    """This head's figures for one set, computed the same way `score` does."""
+    reference = read_reference(reference_path)
+    predictions = read_predictions(predictions_path)
+    truth, predicted, targets = [], [], set()
+    for key, (rsa, residue, evaluate) in reference.items():
+        if not evaluate or key not in predictions:
+            continue
+        value, predicted_residue = predictions[key]
+        if residue and predicted_residue and residue != predicted_residue:
+            raise SystemExit(f"{key}: reference and prediction residues disagree")
+        truth.append(rsa)
+        predicted.append(value)
+        targets.add(key[0])
+    if len(truth) < 2:
+        raise SystemExit(f"{reference_path}: fewer than two evaluated residues")
+    return {
+        "targets": len(targets),
+        "residues": len(truth),
+        "pearson": pearson(truth, predicted),
+        "spearman": spearman(truth, predicted),
+    }
+
+
+def report(out_path, pairs, metrics_path="models/burial.metrics.json"):
+    """Write the card's benchmark report for the three NetSurfP sets.
+
+    Every figure this head contributes is computed here from the same archives
+    and predictions `score` reads. The published comparators come from
+    PUBLISHED and the auxiliary measurements from MEASURED, both of which say
+    where they came from.
+    """
+    sets = ["CB513", "TS115", "CASP12"]
+    figures = {name: _set_figures(ref, pred) for name, (ref, pred) in zip(sets, pairs)}
+    with open(metrics_path, encoding="utf-8") as handle:
+        metrics = json.load(handle)
+    held_out_pearson = metrics["test"]["pearson"]
+    held_out_spearman = metrics["test"]["spearman"]
+
+    base = MEASURED["baseline_pearson"]
+    previous = MEASURED["previous_head"]
+    mine = {s: figures[s]["pearson"] for s in sets}
+    nsp2 = {s: PUBLISHED[s]["NetSurfP-2.0"] for s in sets}
+
+    def retained(values):
+        return 100.0 * values["CASP12"] / values["CB513"]
+
+    gaps = [nsp2[s] - mine[s] for s in sets]
+    deltas = [mine[s] - previous["pearson"][s] for s in sets]
+    rel = MEASURED["with_training_relative"]
+    ablation = MEASURED["cb513_ablation"]
+    profile = MEASURED["profile_gain"]
+    conv = MEASURED["convention_delta"]
+    win = MEASURED["windowed_targets"]
+
+    body = [
+        {"kind": "prose", "text":
+            "Three sets, scored against NetSurfP's own accessibility values, Pearson because "
+            "that is what their Table 2 reports:"},
+        {"kind": "table",
+         "headers": ["Set", "Targets", "Residues", "This head", "NetSurfP-2.0", "NetSurfP-3.0"],
+         "rows": [[s, f"{figures[s]['targets']}", f"{figures[s]['residues']:,}",
+                   f"**{mine[s]:.3f}**", f"{nsp2[s]:.3f}",
+                   f"{PUBLISHED[s]['NetSurfP-3.0']:.3f}"] for s in sets]},
+        {"kind": "prose", "text":
+            f"**Read the spread before the numbers.** The gap to NetSurfP widens from "
+            f"{gaps[0]:.2f} on CB513 to {gaps[1]:.2f} on TS115 to {gaps[2]:.2f} on CASP12, "
+            "while their own figures barely move across the same three sets. Whatever makes "
+            "the later sets harder costs this head about five times what it costs them. "
+            "Reporting CB513 alone would have been flattering and wrong."},
+        {"kind": "prose", "text":
+            f"Length does not explain it: TS115 is the shorter set and scores "
+            f"{mine['CB513'] - mine['TS115']:.2f} worse. Nor does windowing past the embedder's "
+            f"1024-residue limit, which touches {_count_word(win['TS115'])} target in TS115, "
+            f"{_count_word(win['CASP12'])} in CASP12 and none in CB513. Nor does chain context: "
+            f"CB513 has more non-A chains "
+            f"than either. Nor the normalisation convention, which moves the three figures by "
+            f"{conv['CB513']}, {conv['TS115']} and {conv['CASP12']}."},
+        {"kind": "prose", "text":
+            "**Relatedness to the training data does not explain the spread, and this was "
+            "measured rather than assumed or bounded.** Each set was searched with `mmseqs` "
+            "against the 7,363 sequences this head actually trained on, at the same 30% "
+            "identity and 80% coverage the build clustered with. That is a direct count, not "
+            "an upper bound inferred from the whole of CATH. The share of targets with a "
+            f"training relative is **{rel['CB513'][2]}% for CB513 ({rel['CB513'][0]} of "
+            f"{rel['CB513'][1]}), {rel['TS115'][2]}% for TS115 ({rel['TS115'][0]} of "
+            f"{rel['TS115'][1]}), and {rel['CASP12'][2]:.0f}% for CASP12 ({rel['CASP12'][0]} of "
+            f"{rel['CASP12'][1]})**, which tracks the scores. Scoring CB513 over only the "
+            f"{ablation['targets']} targets with *no* training relative gives "
+            f"**{ablation['pearson']:.4f}, against {mine['CB513']:.4f} for the full set**: "
+            f"relatedness is worth about {mine['CB513'] - ablation['pearson']:.3f} Pearson "
+            "here, so it inflates the easy set slightly and cannot account for a "
+            f"{gaps[2]:.2f} gap. CASP12 has no training relative at all, so the hardest figure "
+            "on this page is uncontaminated by construction, and it is the lowest one."},
+        {"kind": "prose", "text":
+            f"An earlier head trained on {previous['domains']} domains showed *no* such effect "
+            "\u2014 removing related CB513 targets slightly raised its score. Growing the "
+            "training pool tenfold is what turned a null result into a small positive one, "
+            "which is the direction to expect and worth stating plainly rather than reporting "
+            "only the flattering earlier version."},
+        {"kind": "prose", "text":
+            "**What does explain it, measured against a baseline with nothing to hide.** A "
+            "trivial Kyte-Doolittle hydrophobicity lookup \u2014 no training, no parameters "
+            f"\u2014 scores {base['CB513']:.3f}, {base['TS115']:.3f} and {base['CASP12']:.3f} "
+            "on the three sets. So part of the spread is intrinsic: accessibility on the later "
+            "sets is simply less predictable from sequence composition, for anything. Set "
+            "beside that baseline:"},
+        {"kind": "table",
+         "headers": ["", "CB513", "TS115", "CASP12", "Retained"],
+         "rows": [
+             ["Trivial hydrophobicity", f"{base['CB513']:.3f}", f"{base['TS115']:.3f}",
+              f"{base['CASP12']:.3f}", f"{retained(base):.1f}%"],
+             ["This head", f"{mine['CB513']:.3f}", f"{mine['TS115']:.3f}",
+              f"{mine['CASP12']:.3f}", f"**{retained(mine):.1f}%**"],
+             ["NetSurfP-2.0", f"{nsp2['CB513']:.3f}", f"{nsp2['TS115']:.3f}",
+              f"{nsp2['CASP12']:.3f}", f"{retained(nsp2):.1f}%"],
+         ]},
+        {"kind": "prose", "text":
+            f"As lift over that baseline, this head falls from "
+            f"{mine['CB513'] / base['CB513']:.2f}x to {mine['CASP12'] / base['CASP12']:.2f}x "
+            f"while NetSurfP rises from {nsp2['CB513'] / base['CB513']:.2f}x to "
+            f"{nsp2['CASP12'] / base['CASP12']:.2f}x. **This head adds least where it is needed "
+            "most**: close to the state of the art on the easy set, closer to a lookup table "
+            "than to NetSurfP on the hard one."},
+        {"kind": "prose", "text":
+            "Two candidate remedies have now been tested and both are ruled out. Adding "
+            "alignment profiles: giving the same trivial model a profile instead of a single "
+            f"sequence helps *less* on the harder sets (gain {profile['CB513']}, "
+            f"{profile['TS115']}, {profile['CASP12']}), and CASP12's alignment depth is "
+            "slightly higher than CB513's, not lower. Adding training data: the pool was "
+            f"raised from {previous['domains']} to 7,363 domains, "
+            f"{previous['residue_multiple']}x the labelled residues, and the external figures "
+            f"moved {deltas[0]:.3f}, {deltas[1]:.3f} and {deltas[2]:.3f} \u2014 real, but about "
+            "a fifteenth of the CASP12 gap for ten times the data. What remains is a small "
+            "network on *frozen* embeddings, against NetSurfP-2.0 trained end to end on "
+            f"{MEASURED['netsurfp_training_proteins']:,} proteins. On this evidence the limit "
+            "is the frozen representation and the head's capacity, not the breadth of what it "
+            "has been shown."},
+        {"kind": "prose", "text":
+            "**So treat the held-out figures above with suspicion.** The held-out Spearman on "
+            f"this page is {held_out_spearman:.3f}. On CASP12 the pooled Spearman is "
+            f"{figures['CASP12']['spearman']:.3f}. The held-out split was drawn from the same "
+            "pool as the training data, which bounds sequence identity without removing shared "
+            "ancestry at the fold level, and on this evidence it overstates generalisation by "
+            "roughly a factor of two. Retraining did not change that ratio: the head kept "
+            f"{100.0 * previous['pearson']['CASP12'] / 0.720618:.1f}% of its held-out Pearson "
+            f"on CASP12 before and {100.0 * mine['CASP12'] / held_out_pearson:.1f}% after, so "
+            "ten times the data bought accuracy without buying generalisation. "
+            f"**{mine['CASP12']:.3f} Pearson on CASP12 is the most defensible estimate of what "
+            "this head does on a protein nobody has seen before.**"},
+        {"kind": "prose", "text":
+            "**Still unmeasured:** fold-level homology between these sets and the 7,363 "
+            "training domains. Sequence-level overlap is now counted directly and is small; "
+            "shared ancestry at the fold level is not bounded by anything here. See "
+            "[BENCHMARKS.md](../docs/BENCHMARKS.md)."},
+        {"kind": "prose", "text":
+            "Reproduce it with `scripts/bench_burial.py`; the method is in "
+            "[BENCHMARKS.md](../docs/BENCHMARKS.md)."},
+    ]
+
+    out = {
+        "suite": "netsurfp-accessibility",
+        "embedding_model": metrics["embedding_model"],
+        "head_version": "0.6.0-dev",
+        "with_burial": False,
+        "proteins": sum(figures[s]["targets"] for s in sets),
+        "residues_scored": sum(figures[s]["residues"] for s in sets),
+        "residues_masked": 0,
+        "positive_rate": None,
+        "windowed": sum(win.values()),
+        "pooled": [[f"pearson::{s}", mine[s]] for s in sets]
+                  + [[f"spearman::{s}", figures[s]["spearman"]] for s in sets],
+        "per_protein_auroc": None,
+        "per_protein_undefined": 0,
+        "caveats": [],
+        "body": body,
+        "interval_coverage": [
+            {"set": name, "nominal": 0.9, **MEASURED["interval_coverage_90"][name]}
+            for name in sets
+        ],
+    }
+    with open(out_path, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump(out, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+    print(f"Wrote {out_path}")
+    return 0
+
+
 def self_test():
     """Check the arithmetic, since the benchmark itself cannot be run here yet."""
     # Pearson and Spearman against values worked out by hand.
@@ -561,6 +804,10 @@ def main(argv):
         )
     if command == "score" and len(positional) >= 2:
         return score(positional[0], positional[1], flags.get("set"))
+    if command == "report" and len(positional) >= 7:
+        pairs = [(positional[1], positional[2]), (positional[3], positional[4]),
+                 (positional[5], positional[6])]
+        return report(positional[0], pairs)
     print(__doc__)
     return 2
 

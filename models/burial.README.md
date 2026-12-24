@@ -63,9 +63,9 @@ Baseline: Predicting the training-set mean accessibility for every residue.
 
 Validation chose the epoch that was kept (epoch 2 of 12 run). The test split was evaluated once, afterwards. Splits come from the dataset builder, which clusters by sequence identity so near-identical proteins cannot appear on both sides.
 
-Train 7,363 domains; validation 970; test 909.
+Train 7,363 domains over 547 independent groups; validation 970 over 91; test 909 over 126.
 
-**The row count is not the sample size, and neither is the domain count.** The dataset manifest reports one "group" per domain, which is a domain count and not a measure of independence. The unit that matters is the connected component over CATH topology and sequence cluster that the splits are built on, and these 7,363 domains cover **547 of the 1,006** such components available — 181 before the head was retrained. That is thin coverage of fold space, and the external figures above are what it costs. Raising the sample tenfold, which tripled component coverage, moved those figures by 0.01 to 0.02 Pearson; the working is under [Training](#training).
+**The row count is not the sample size, and neither is the domain count.** The unit that matters is the connected component over CATH topology and sequence cluster that the splits are built on, and these 7,363 domains cover **547 of the 1,006** such components available — 181 before the head was retrained. That is thin coverage of fold space, and the external figures above are what it costs. Raising the sample tenfold, which tripled component coverage, moved those figures by 0.01 to 0.02 Pearson; the working is under [Training](#training).
 
 ### Against published benchmarks
 
@@ -75,13 +75,13 @@ Three sets, scored against NetSurfP's own accessibility values, Pearson because 
 |---|---|---|---|---|---|
 | CB513 | 511 | 84,336 | **0.749** | 0.791 | 0.793 |
 | TS115 | 115 | 29,704 | **0.583** | 0.771 | 0.776 |
-| CASP12 | 21 | 7,256 | **0.440** | 0.728 | 0.707 |
+| CASP12 | 21 | 7,256 | **0.439** | 0.728 | 0.707 |
 
 **Read the spread before the numbers.** The gap to NetSurfP widens from 0.04 on CB513 to 0.19 on TS115 to 0.29 on CASP12, while their own figures barely move across the same three sets. Whatever makes the later sets harder costs this head about five times what it costs them. Reporting CB513 alone would have been flattering and wrong.
 
-Length does not explain it: TS115 is the shorter set and scores 0.16 worse. Nor does windowing past the embedder's 1024-residue limit, which touches one target in TS115, one in CASP12 and none in CB513. Nor does chain context: CB513 has more non-A chains than either. Nor the normalisation convention, which moves the three figures by 0.0007, 0.0002 and 0.012.
+Length does not explain it: TS115 is the shorter set and scores 0.17 worse. Nor does windowing past the embedder's 1024-residue limit, which touches one target in TS115, one in CASP12 and none in CB513. Nor does chain context: CB513 has more non-A chains than either. Nor the normalisation convention, which moves the three figures by 0.0007, 0.0002 and 0.012.
 
-**Relatedness to the training data does not explain the spread, and this was measured rather than assumed or bounded.** Each set was searched with `mmseqs` against the 7,363 sequences this head actually trained on, at the same 30% identity and 80% coverage the build clustered with. That is a direct count, not an upper bound inferred from the whole of CATH. The share of targets with a training relative is **25.4% for CB513 (130 of 511), 6.1% for TS115 (7 of 115), and 0% for CASP12 (0 of 21)**, which tracks the scores. Scoring CB513 over only the 381 targets with *no* training relative gives **0.7407, against 0.7492 for the full set**: relatedness is worth about 0.008 Pearson here, so it inflates the easy set slightly and cannot account for a 0.29 gap. CASP12 has no training relative at all, so the hardest figure on this page is uncontaminated by construction, and it is the lowest one.
+**Relatedness to the training data does not explain the spread, and this was measured rather than assumed or bounded.** Each set was searched with `mmseqs` against the 7,363 sequences this head actually trained on, at the same 30% identity and 80% coverage the build clustered with. That is a direct count, not an upper bound inferred from the whole of CATH. The share of targets with a training relative is **25.4% for CB513 (130 of 511), 6.1% for TS115 (7 of 115), and 0% for CASP12 (0 of 21)**, which tracks the scores. Scoring CB513 over only the 381 targets with *no* training relative gives **0.7407, against 0.7492 for the full set**: relatedness is worth about 0.009 Pearson here, so it inflates the easy set slightly and cannot account for a 0.29 gap. CASP12 has no training relative at all, so the hardest figure on this page is uncontaminated by construction, and it is the lowest one.
 
 An earlier head trained on 751 domains showed *no* such effect — removing related CB513 targets slightly raised its score. Growing the training pool tenfold is what turned a null result into a small positive one, which is the direction to expect and worth stating plainly rather than reporting only the flattering earlier version.
 
@@ -90,14 +90,14 @@ An earlier head trained on 751 domains showed *no* such effect — removing rela
 | | CB513 | TS115 | CASP12 | Retained |
 |---|---|---|---|---|
 | Trivial hydrophobicity | 0.410 | 0.388 | 0.293 | 71.5% |
-| This head | 0.749 | 0.583 | 0.440 | **58.7%** |
+| This head | 0.749 | 0.583 | 0.439 | **58.7%** |
 | NetSurfP-2.0 | 0.791 | 0.771 | 0.728 | 92.0% |
 
 As lift over that baseline, this head falls from 1.83x to 1.50x while NetSurfP rises from 1.93x to 2.48x. **This head adds least where it is needed most**: close to the state of the art on the easy set, closer to a lookup table than to NetSurfP on the hard one.
 
 Two candidate remedies have now been tested and both are ruled out. Adding alignment profiles: giving the same trivial model a profile instead of a single sequence helps *less* on the harder sets (gain 0.057, 0.048, 0.037), and CASP12's alignment depth is slightly higher than CB513's, not lower. Adding training data: the pool was raised from 751 to 7,363 domains, 9.9x the labelled residues, and the external figures moved 0.010, 0.009 and 0.023 — real, but about a fifteenth of the CASP12 gap for ten times the data. What remains is a small network on *frozen* embeddings, against NetSurfP-2.0 trained end to end on 10,337 proteins. On this evidence the limit is the frozen representation and the head's capacity, not the breadth of what it has been shown.
 
-**So treat the held-out figures above with suspicion.** The held-out Spearman on this page is 0.770. On CASP12 the pooled Spearman is 0.380. The held-out split was drawn from the same pool as the training data, which bounds sequence identity without removing shared ancestry at the fold level, and on this evidence it overstates generalisation by roughly a factor of two. Retraining did not change that ratio: the head kept 57.8% of its held-out Pearson on CASP12 before and 58.2% after, so ten times the data bought accuracy without buying generalisation. **0.440 Pearson on CASP12 is the most defensible estimate of what this head does on a protein nobody has seen before.**
+**So treat the held-out figures above with suspicion.** The held-out Spearman on this page is 0.770. On CASP12 the pooled Spearman is 0.380. The held-out split was drawn from the same pool as the training data, which bounds sequence identity without removing shared ancestry at the fold level, and on this evidence it overstates generalisation by roughly a factor of two. Retraining did not change that ratio: the head kept 57.8% of its held-out Pearson on CASP12 before and 58.2% after, so ten times the data bought accuracy without buying generalisation. **0.439 Pearson on CASP12 is the most defensible estimate of what this head does on a protein nobody has seen before.**
 
 **Still unmeasured:** fold-level homology between these sets and the 7,363 training domains. Sequence-level overlap is now counted directly and is small; shared ancestry at the fold level is not bounded by anything here. See [BENCHMARKS.md](../docs/BENCHMARKS.md).
 
@@ -130,7 +130,7 @@ Count the breadth properly before reading the result. Domains are not independen
 | Held-out MAE | 0.115 | **0.106** |
 | CB513 | 0.739 | **0.749** |
 | TS115 | 0.574 | **0.583** |
-| CASP12 | 0.416 | **0.440** |
+| CASP12 | 0.416 | **0.439** |
 | CASP12, 90% interval coverage | 0.654 | 0.644 |
 | Held-out Pearson retained on CASP12 | 57.8% | 58.2% |
 

@@ -79,7 +79,7 @@ Train 2,501 proteins from 2,144 groups; validation 313 from 284; test 313 from 2
 
 A coin flip scores AUROC 0.500 and AUPRC 0.5015 on this balance. The best-cut row is an upper bound rather than a result: that threshold was chosen with knowledge of the labels.
 
-**This is not a like-for-like comparison, and the mismatch is not a get-out.** This head predicts a continuous eSOL percentage measured in an *E. coli* cell-free system; DeepSol's labels are binary soluble-or-not for recombinant expression. Different experiment, different system, different readout. A head could score 0.58 here and still be sound on its own task. But the only claim this comparison was ever able to support is the weaker one — that the head ranks proteins by a *related* property — and 0.58 is weak for that too.
+**This is not a like-for-like comparison, and the mismatch is not a get-out.** This head predicts a continuous eSOL percentage measured in an *E. coli* cell-free system; DeepSol's labels are binary soluble-or-not for recombinant expression. Different experiment, different system, different readout. A head could score 0.59 here and still be sound on its own task. But the only claim this comparison was ever able to support is the weaker one — that the head ranks proteins by a *related* property — and 0.59 is weak for that too.
 
 19 sequences could not be scored at all, being longer than the embedding model's 1024-residue limit: 12 insoluble and 7 soluble, so the exclusion barely shifts the balance. DeepSol scored the whole set; this head cannot.
 

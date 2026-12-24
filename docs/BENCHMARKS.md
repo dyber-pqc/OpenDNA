@@ -361,7 +361,7 @@ what their Table 2 reports.
 |---|---|---|---|---|---|---|
 | CB513 | 511 | 84,336 | **0.749** | 0.791 | 0.793 | −0.04 |
 | TS115 | 115 | 29,704 | **0.583** | 0.771 | 0.776 | −0.19 |
-| CASP12 | 21 | 7,256 | **0.440** | 0.728 | 0.707 | −0.29 |
+| CASP12 | 21 | 7,256 | **0.439** | 0.728 | 0.707 | −0.29 |
 
 Per target rather than pooled: 0.720, 0.531 and 0.410. Pooled Spearman: 0.757,
 0.549 and 0.356.
@@ -376,7 +376,7 @@ harder costs this head about five times what it costs them.
 ### What does not explain it
 
 - **Length.** CB513 averages 282 residues and TS115 averages 258 -- TS115 is
-  the *shorter* set, and it scores 0.16 worse.
+  the *shorter* set, and it scores 0.17 worse.
 - **Windowing past the embedder's 1024-residue limit.** It touches one target
   in TS115 and one in CASP12, and none at all in CB513.
 - **Chain context or complex membership.** CB513 has *more* chains that are
@@ -415,7 +415,7 @@ CATH at all.
 
 **The ablation.** Scoring CB513 over only the 381 targets with *no* training
 relative -- 64,820 residues -- gives **0.7407 Pearson against 0.7492 for the
-full set**. Relatedness is worth about 0.008 Pearson: it flatters the easy set
+full set**. Relatedness is worth about 0.009 Pearson: it flatters the easy set
 slightly, and cannot account for a gap of 0.29.
 
 This is a change of sign worth recording. The same ablation run against the
@@ -457,7 +457,7 @@ capacity to overfit, no training data and no representation to blame.
 | | CB513 | TS115 | CASP12 | Retained |
 |---|---|---|---|---|
 | Trivial hydrophobicity | 0.410 | 0.388 | 0.293 | **71.5%** |
-| This head | 0.749 | 0.583 | 0.440 | **58.7%** |
+| This head | 0.749 | 0.583 | 0.439 | **58.7%** |
 | NetSurfP-2.0 | 0.791 | 0.771 | 0.728 | **92.0%** |
 
 Two things follow, and together they are the conclusion of this investigation.

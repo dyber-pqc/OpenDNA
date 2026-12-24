@@ -21,6 +21,7 @@ an upper bound rather than a result.
 """
 
 import csv
+import json
 import sys
 
 import numpy as np
@@ -108,7 +109,7 @@ def read_predictions(path):
     return values
 
 
-def score(labels_path, predictions_path, excluded_path=None):
+def score(labels_path, predictions_path, excluded_path=None, report_path=None):
     labels = read_labels(labels_path)
     predictions = read_predictions(predictions_path)
 
@@ -161,7 +162,110 @@ def score(labels_path, predictions_path, excluded_path=None):
           "outcomes. A score here says the head orders proteins by a related property. It does\n"
           "not say the head competes at DeepSol's task, and the best-case cut above was chosen\n"
           "with knowledge of the answers, so it is not a figure anyone can expect on new data.")
+    if report_path:
+        excluded_counts = {}
+        if excluded_path:
+            with open(excluded_path, encoding="utf-8") as handle:
+                for row in csv.DictReader(handle):
+                    excluded_counts[row["label"]] = excluded_counts.get(row["label"], 0) + 1
+        write_report(
+            path=report_path,
+            scored=len(shared),
+            total=len(labels),
+            soluble=int((truth == 1).sum()),
+            insoluble=int((truth == 0).sum()),
+            auroc_value=auroc(scores, truth),
+            auprc_value=auprc(scores, truth),
+            coin_auprc=float((truth == 1).mean()),
+            naive_accuracy=naive_accuracy,
+            naive_mcc=naive_mcc,
+            best_accuracy=best_accuracy,
+            span=(float(scores.min()), float(scores.max())),
+            excluded_soluble=excluded_counts.get("1", 0),
+            excluded_insoluble=excluded_counts.get("0", 0),
+        )
+        print(f"\nWrote {report_path}")
     return 0
+
+
+def write_report(*, path, scored, total, soluble, insoluble, auroc_value, auprc_value,
+                 coin_auprc, naive_accuracy, naive_mcc, best_accuracy, span,
+                 excluded_soluble, excluded_insoluble):
+    """Write the card's benchmark report for this run.
+
+    The card generator reads this file. Writing it here rather than by hand is
+    the point: every figure below is one this function was handed, so a number
+    on the published card traces to a run of this script rather than to
+    somebody typing it twice.
+    """
+    unscored = total - scored
+    minus = "\u2212"  # a real minus sign, not a hyphen, for a negative percentage
+    low = f"{minus}{abs(span[0]):.1f}" if span[0] < 0 else f"{span[0]:.1f}"
+    report = {
+        "suite": "deepsol-independent-test",
+        "embedding_model": "facebook/esm2_t30_150M_UR50D",
+        "head_version": "0.6.0-dev",
+        "with_burial": False,
+        "proteins": scored,
+        "residues_scored": scored,
+        "residues_masked": 0,
+        "positive_rate": soluble / scored,
+        "windowed": 0,
+        "pooled": [
+            ["auroc", auroc_value],
+            ["auprc", auprc_value],
+            ["accuracy_at_50", naive_accuracy],
+            ["mcc_at_50", naive_mcc],
+            ["accuracy_at_best_cut", best_accuracy],
+        ],
+        "per_protein_auroc": None,
+        "per_protein_undefined": 0,
+        "caveats": [],
+        "body": [
+            {"kind": "prose", "text":
+                f"**DeepSol independent test set** \u2014 {scored:,} of {total:,} sequences "
+                f"scored, {soluble} soluble and {insoluble} insoluble."},
+            {"kind": "table", "headers": ["Metric", "This head", "DeepSol (abstract)"],
+             "align": ["---", "---:", "---:"],
+             "rows": [
+                 ["AUROC", f"**{auroc_value:.4f}**", "not reported there"],
+                 ["AUPRC", f"{auprc_value:.4f}", "\u2014"],
+                 ["Accuracy at a 50% cut", f"{naive_accuracy:.4f}", "0.77"],
+                 ["MCC at a 50% cut", f"{naive_mcc:+.4f}", "0.55"],
+                 ["Accuracy at the best cut", f"{best_accuracy:.4f}", "\u2014"],
+             ]},
+            {"kind": "prose", "text":
+                f"A coin flip scores AUROC 0.500 and AUPRC {coin_auprc:.4f} on this balance. The "
+                "best-cut row is an upper bound rather than a result: that threshold was chosen "
+                "with knowledge of the labels."},
+            {"kind": "prose", "text":
+                "**This is not a like-for-like comparison, and the mismatch is not a get-out.** "
+                "This head predicts a continuous eSOL percentage measured in an *E. coli* "
+                "cell-free system; DeepSol's labels are binary soluble-or-not for recombinant "
+                "expression. Different experiment, different system, different readout. A head "
+                f"could score {auroc_value:.2f} here and still be sound on its own task. But the "
+                "only claim this comparison was ever able to support is the weaker one \u2014 "
+                "that the head ranks proteins by a *related* property \u2014 and "
+                f"{auroc_value:.2f} is weak for that too."},
+            {"kind": "prose", "text":
+                f"{unscored} sequences could not be scored at all, being longer than the "
+                f"embedding model's 1024-residue limit: {excluded_insoluble} insoluble and "
+                f"{excluded_soluble} soluble, so the exclusion barely shifts the balance. "
+                "DeepSol scored the whole set; this head cannot."},
+            {"kind": "prose", "text":
+                "**Separately, the head emits values outside its own units.** Predictions on "
+                f"this set span {low} to {span[1]:.1f}. A solubility percentage below zero or "
+                "above one hundred has no meaning, and nothing clamps the regression output to "
+                "the range its units define."},
+            {"kind": "prose", "text":
+                "Reproduce with `scripts/bench_solubility.py score`. Nothing external in the "
+                "same units validates the held-out figures above."},
+        ],
+        "interval_coverage": [],
+    }
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        json.dump(report, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
 
 
 def self_test():
@@ -196,8 +300,14 @@ def main(argv):
     if command == "self-test":
         return self_test()
     if command == "score" and len(positional) >= 2:
+        report_path = None
+        if "--report" in positional:
+            at = positional.index("--report")
+            report_path = positional[at + 1]
+            positional = positional[:at] + positional[at + 2:]
         return score(positional[0], positional[1],
-                     positional[2] if len(positional) > 2 else None)
+                     positional[2] if len(positional) > 2 else None,
+                     report_path)
     print(__doc__)
     return 2
 

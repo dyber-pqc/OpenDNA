@@ -1,0 +1,103 @@
+{
+  "suite": "deepsol-independent-test",
+  "embedding_model": "facebook/esm2_t30_150M_UR50D",
+  "head_version": "0.6.0-dev",
+  "with_burial": false,
+  "proteins": 1980,
+  "residues_scored": 1980,
+  "residues_masked": 0,
+  "positive_rate": 0.5015151515151515,
+  "windowed": 0,
+  "pooled": [
+    [
+      "auroc",
+      0.5853624816471124
+    ],
+    [
+      "auprc",
+      0.5760113583515204
+    ],
+    [
+      "accuracy_at_50",
+      0.5626262626262626
+    ],
+    [
+      "mcc_at_50",
+      0.1255795440050344
+    ],
+    [
+      "accuracy_at_best_cut",
+      0.5696969696969697
+    ]
+  ],
+  "per_protein_auroc": null,
+  "per_protein_undefined": 0,
+  "caveats": [],
+  "body": [
+    {
+      "kind": "prose",
+      "text": "**DeepSol independent test set** — 1,980 of 1,999 sequences scored, 993 soluble and 987 insoluble."
+    },
+    {
+      "kind": "table",
+      "headers": [
+        "Metric",
+        "This head",
+        "DeepSol (abstract)"
+      ],
+      "align": [
+        "---",
+        "---:",
+        "---:"
+      ],
+      "rows": [
+        [
+          "AUROC",
+          "**0.5854**",
+          "not reported there"
+        ],
+        [
+          "AUPRC",
+          "0.5760",
+          "—"
+        ],
+        [
+          "Accuracy at a 50% cut",
+          "0.5626",
+          "0.77"
+        ],
+        [
+          "MCC at a 50% cut",
+          "+0.1256",
+          "0.55"
+        ],
+        [
+          "Accuracy at the best cut",
+          "0.5697",
+          "—"
+        ]
+      ]
+    },
+    {
+      "kind": "prose",
+      "text": "A coin flip scores AUROC 0.500 and AUPRC 0.5015 on this balance. The best-cut row is an upper bound rather than a result: that threshold was chosen with knowledge of the labels."
+    },
+    {
+      "kind": "prose",
+      "text": "**This is not a like-for-like comparison, and the mismatch is not a get-out.** This head predicts a continuous eSOL percentage measured in an *E. coli* cell-free system; DeepSol's labels are binary soluble-or-not for recombinant expression. Different experiment, different system, different readout. A head could score 0.59 here and still be sound on its own task. But the only claim this comparison was ever able to support is the weaker one — that the head ranks proteins by a *related* property — and 0.59 is weak for that too."
+    },
+    {
+      "kind": "prose",
+      "text": "19 sequences could not be scored at all, being longer than the embedding model's 1024-residue limit: 12 insoluble and 7 soluble, so the exclusion barely shifts the balance. DeepSol scored the whole set; this head cannot."
+    },
+    {
+      "kind": "prose",
+      "text": "**Separately, the head emits values outside its own units.** Predictions on this set span −21.7 to 116.6. A solubility percentage below zero or above one hundred has no meaning, and nothing clamps the regression output to the range its units define."
+    },
+    {
+      "kind": "prose",
+      "text": "Reproduce with `scripts/bench_solubility.py score`. Nothing external in the same units validates the held-out figures above."
+    }
+  ],
+  "interval_coverage": []
+}

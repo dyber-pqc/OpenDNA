@@ -37,15 +37,15 @@
   "splits": {
     "train": {
       "rows": 7363,
-      "groups": 7363
+      "groups": 547
     },
     "validation": {
       "rows": 970,
-      "groups": 970
+      "groups": 91
     },
     "test": {
       "rows": 909,
-      "groups": 909
+      "groups": 126
     }
   },
   "statistics": [

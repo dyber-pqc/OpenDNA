@@ -55,14 +55,12 @@ CATH is CC BY 4.0 and wwPDB coordinate data is CC0 1.0; the derived dataset is r
 
 ## Splits
 
-| Split | domains |
-|---|---:|
-| train | 7363 |
-| validation | 970 |
-| test | 909 |
-| total | 9242 |
-
-Each of these domains is its own split unit, so the no-shared-fold guarantee comes from the grouping described under Construction rather than from grouping rows together here.
+| Split | domains | domains |
+|---|---:|---:|
+| train | 7363 | 547 |
+| validation | 970 | 91 |
+| test | 909 | 126 |
+| total | 9242 | |
 
 ### Cleaning statistics
 
