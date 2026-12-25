@@ -1057,6 +1057,15 @@ targets with <em>no</em> relative gives 0.7407 against 0.7492 for the whole set,
 relatedness is worth about 0.009 Pearson — enough to flatter the easy set
 slightly, nowhere near enough to account for a 0.29 gap. CASP12 has no
 training relative at all, so the lowest figure here is also the cleanest.</p>
+<p>Nor is it shared ancestry above the sequence level, which is now measured too.
+Each evaluation chain was given a CATH 4.4 classification where CATH holds an
+identical copy of part of it, and the sets split by whether that topology
+appears among the training domains. On CB513 — the only set with enough
+classified chains for the comparison to mean anything — sharing a training
+topology scores 0.7479 against 0.7536 for chains in a topology training never
+saw. Fold overlap buys this head nothing. What the check cannot cover is how
+little of TS115 and CASP12 CATH 4.4 classifies at all (35 of 115 and 1 of 21),
+which is in <a href="../BENCHMARKS/">BENCHMARKS.md</a> with the rest of the method.</p>
 <p>Set against a trivial hydrophobicity lookup, which scores 0.410, 0.388 and
 0.293 on the three sets, part of the spread is intrinsic — those targets are
 less predictable from sequence for anything. But from CB513 to CASP12 the

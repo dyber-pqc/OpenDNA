@@ -735,6 +735,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#fold-level-homology-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fold-level homology, measured
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-is-still-unrun" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1109,6 +1120,17 @@
   
     <nav class="md-nav" aria-label="The intervals, checked against data from outside for the first time">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fold-level-homology-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fold-level homology, measured
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#what-is-still-unrun" class="md-nav__link">
@@ -1997,14 +2019,89 @@ bands — "read the stability row before acting on a ddG" — which is the right
 instruction and makes the number's accuracy load-bearing.</p>
 <p>Reproduce with <code>scripts/bench_burial.py coverage &lt;reference&gt; &lt;predictions&gt;
 &lt;metadata&gt;</code>.</p>
+<h3 id="fold-level-homology-measured">Fold-level homology, measured<a class="headerlink" href="#fold-level-homology-measured" title="Permanent link">&para;</a></h3>
+<p>Sequence overlap is counted above and is small. Shared ancestry <em>above</em> the
+sequence level was the obvious remaining worry, because a chain can be 20%
+identical to everything in training and fold the same way.</p>
+<p>Each evaluation chain is given a CATH 4.4 classification wherever CATH holds an
+identical copy of part of it — a 30-residue probe into the S100 domain
+sequences, then a full match at the hit — and each set is split by whether that
+topology also appears among the 7,363 training domains. The comparison is the
+first column against the second: same reference, same conventions, same era of
+structure, differing only in whether the fold was in training.</p>
+<table>
+<thead>
+<tr>
+<th>Set</th>
+<th style="text-align: right;">Classified</th>
+<th style="text-align: right;">Share a topology</th>
+<th style="text-align: right;">Share a superfamily</th>
+<th style="text-align: right;">Pearson, shared</th>
+<th style="text-align: right;">Pearson, classified but not shared</th>
+<th style="text-align: right;">Pearson, unclassified</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CB513</td>
+<td style="text-align: right;">459 of 511</td>
+<td style="text-align: right;">375</td>
+<td style="text-align: right;">360</td>
+<td style="text-align: right;">0.7479</td>
+<td style="text-align: right;">0.7536 (84 targets)</td>
+<td style="text-align: right;">0.7523 (52)</td>
+</tr>
+<tr>
+<td>TS115</td>
+<td style="text-align: right;">35 of 115</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">0.6334</td>
+<td style="text-align: right;">0.6196 (8 targets)</td>
+<td style="text-align: right;">0.5637 (80)</td>
+</tr>
+<tr>
+<td>CASP12</td>
+<td style="text-align: right;">1 of 21</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.5321 (1 target)</td>
+<td style="text-align: right;">no such target</td>
+<td style="text-align: right;">0.4138 (20)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fold overlap buys this head nothing.</strong> On CB513, the only set where the
+comparison rests on enough targets to mean anything, the chains sharing a
+training topology score 0.7479 against 0.7536 for chains CATH places in a
+topology training never saw — the shared group is slightly <em>worse</em>. TS115
+points the other way by a similar margin on a tenth as many targets. Neither
+difference carries an argument, which is the result: the spread across these
+three sets is not fold memorisation, any more than it was sequence identity.</p>
+<p>Three things this does not settle, each of which would change the reading:</p>
+<ul>
+<li><strong>Unclassified is not novel.</strong> A chain goes unclassified when CATH 4.4 has not
+  reached its structure, which is most of TS115 and all but one CASP12 target.
+  The last column therefore conflates fold novelty with the age of the
+  structure, the resolution and the target selection, and is printed only so
+  that the small size of the first two columns is visible.</li>
+<li><strong>The CASP12 row is one protein.</strong> It is in the table because leaving it out
+  would imply the check covered that set.</li>
+<li><strong>Topology is coarse.</strong> Sharing a topology is not being a close homologue.
+  The superfamily column is there because it is nearly as large on CB513 (360
+  of 375), so the shared group is largely homologue-level, not merely
+  same-architecture — which is what makes the null result worth something.</li>
+</ul>
+<p>Reproduce with <code>scripts/bench_burial.py homology &lt;cath domain list&gt; &lt;cath
+domain seqs&gt; &lt;train.parquet&gt; &lt;archive&gt; &lt;reference&gt; &lt;predictions&gt; --set &lt;name&gt;</code>.
+Nothing is downloaded: CATH's two files and the training split are already
+inputs to the dataset build.</p>
 <h3 id="what-is-still-unrun">What is still unrun<a class="headerlink" href="#what-is-still-unrun" title="Permanent link">&para;</a></h3>
-<p>TS115, CASP12 and the overlap check were all unrun when this was written and
-have since been done; what they found is above. What remains unrun is <strong>the
-third arm that recomputes accessibility from coordinates</strong> with this project's
-own DSSP, which is the one that would separate convention from skill, and
-<strong>fold-level homology</strong> between these sets and the training domains. Sequence
-overlap is now counted directly and is small; shared ancestry above the
-sequence level is not bounded by anything measured here.</p>
+<p>TS115, CASP12, the overlap check and the fold-level homology check were all
+unrun when this was written and have since been done; what they found is above.
+What remains unrun is <strong>the third arm that recomputes accessibility from
+coordinates</strong> with this project's own DSSP, which is the one that would
+separate convention from skill.</p>
 <p>Verified: the arithmetic against numpy, the masking, the alignment checks, all
 refusals against synthetic archives, every layout fact against the real
 archive, and the installation that produced the predictions (<code>selftest</code>, 18
