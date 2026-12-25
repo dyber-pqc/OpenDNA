@@ -12,6 +12,31 @@ said here.
 
 Changes made after `v0.6.0-rc1` was tagged. Nothing here is in that tag.
 
+### Fixed — Rust 1.101 broke the build in two places
+
+Released 24 December 2026, the day after the last green run, and it turned CI
+red on a commit that touched neither thing. Both were reproduced locally
+against an installed 1.101.0 rather than diagnosed from the CI log and fixed by
+a second push.
+
+- **`clippy::unnecessary_lazy_evaluations` now catches `then(|| …)`.**
+  `Calibration::temperature` used the closure form to avoid dividing by a zero
+  slope; the reciprocal is computed either way, so it is `then_some` now. No
+  behaviour changes — a zero slope still gives `None`.
+- **The desktop UI's WebAssembly no longer passes `wasm-opt`.** 1.101 emits
+  `memory.copy` and `i64.trunc_sat_f64_s` for this crate, and the release
+  profile's `strip = true` removes the `target_features` custom section that
+  tells binaryen those features are on. Binaryen 131 therefore validated the
+  module with them off and refused it, with 4,000 lines of validator output and
+  no mention of the compiler that caused it. `strip = "debuginfo"` keeps the
+  section and still drops the debug info, which is the larger share of the
+  size. Cargo does not allow `strip` in a per-package override, so the native
+  Tauri binary shares the change; the cost in its size was not measured.
+
+Neither is a defect in this project, which is worth saying plainly: a build
+that breaks on a compiler release is still a broken build, and pinning the
+toolchain would only move the date.
+
 ### Measured — fold-level homology does not explain the accessibility spread
 
 The last unmeasured explanation for the burial head's 0.749 / 0.583 / 0.439
