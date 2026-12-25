@@ -592,6 +592,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#fixed-rust-1101-broke-the-build-in-two-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed — Rust 1.101 broke the build in two places
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#measured-fold-level-homology-does-not-explain-the-accessibility-spread" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1542,6 +1553,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#fixed-rust-1101-broke-the-build-in-two-places" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fixed — Rust 1.101 broke the build in two places
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#measured-fold-level-homology-does-not-explain-the-accessibility-spread" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2474,6 +2496,29 @@ schema may still change between minor versions, and when they do it will be
 said here.</p>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <p>Changes made after <code>v0.6.0-rc1</code> was tagged. Nothing here is in that tag.</p>
+<h3 id="fixed-rust-1101-broke-the-build-in-two-places">Fixed — Rust 1.101 broke the build in two places<a class="headerlink" href="#fixed-rust-1101-broke-the-build-in-two-places" title="Permanent link">&para;</a></h3>
+<p>Released 24 December 2026, the day after the last green run, and it turned CI
+red on a commit that touched neither thing. Both were reproduced locally
+against an installed 1.101.0 rather than diagnosed from the CI log and fixed by
+a second push.</p>
+<ul>
+<li><strong><code>clippy::unnecessary_lazy_evaluations</code> now catches <code>then(|| …)</code>.</strong>
+  <code>Calibration::temperature</code> used the closure form to avoid dividing by a zero
+  slope; the reciprocal is computed either way, so it is <code>then_some</code> now. No
+  behaviour changes — a zero slope still gives <code>None</code>.</li>
+<li><strong>The desktop UI's WebAssembly no longer passes <code>wasm-opt</code>.</strong> 1.101 emits
+  <code>memory.copy</code> and <code>i64.trunc_sat_f64_s</code> for this crate, and the release
+  profile's <code>strip = true</code> removes the <code>target_features</code> custom section that
+  tells binaryen those features are on. Binaryen 131 therefore validated the
+  module with them off and refused it, with 4,000 lines of validator output and
+  no mention of the compiler that caused it. <code>strip = "debuginfo"</code> keeps the
+  section and still drops the debug info, which is the larger share of the
+  size. Cargo does not allow <code>strip</code> in a per-package override, so the native
+  Tauri binary shares the change; the cost in its size was not measured.</li>
+</ul>
+<p>Neither is a defect in this project, which is worth saying plainly: a build
+that breaks on a compiler release is still a broken build, and pinning the
+toolchain would only move the date.</p>
 <h3 id="measured-fold-level-homology-does-not-explain-the-accessibility-spread">Measured — fold-level homology does not explain the accessibility spread<a class="headerlink" href="#measured-fold-level-homology-does-not-explain-the-accessibility-spread" title="Permanent link">&para;</a></h3>
 <p>The last unmeasured explanation for the burial head's 0.749 / 0.583 / 0.439
 across CB513, TS115 and CASP12. Sequence overlap was already counted and is
