@@ -631,15 +631,59 @@ instruction and makes the number's accuracy load-bearing.
 Reproduce with `scripts/bench_burial.py coverage <reference> <predictions>
 <metadata>`.
 
+### Fold-level homology, measured
+
+Sequence overlap is counted above and is small. Shared ancestry *above* the
+sequence level was the obvious remaining worry, because a chain can be 20%
+identical to everything in training and fold the same way.
+
+Each evaluation chain is given a CATH 4.4 classification wherever CATH holds an
+identical copy of part of it — a 30-residue probe into the S100 domain
+sequences, then a full match at the hit — and each set is split by whether that
+topology also appears among the 7,363 training domains. The comparison is the
+first column against the second: same reference, same conventions, same era of
+structure, differing only in whether the fold was in training.
+
+| Set | Classified | Share a topology | Share a superfamily | Pearson, shared | Pearson, classified but not shared | Pearson, unclassified |
+|---|---:|---:|---:|---:|---:|---:|
+| CB513 | 459 of 511 | 375 | 360 | 0.7479 | 0.7536 (84 targets) | 0.7523 (52) |
+| TS115 | 35 of 115 | 27 | 25 | 0.6334 | 0.6196 (8 targets) | 0.5637 (80) |
+| CASP12 | 1 of 21 | 1 | 1 | 0.5321 (1 target) | no such target | 0.4138 (20) |
+
+**Fold overlap buys this head nothing.** On CB513, the only set where the
+comparison rests on enough targets to mean anything, the chains sharing a
+training topology score 0.7479 against 0.7536 for chains CATH places in a
+topology training never saw — the shared group is slightly *worse*. TS115
+points the other way by a similar margin on a tenth as many targets. Neither
+difference carries an argument, which is the result: the spread across these
+three sets is not fold memorisation, any more than it was sequence identity.
+
+Three things this does not settle, each of which would change the reading:
+
+- **Unclassified is not novel.** A chain goes unclassified when CATH 4.4 has not
+  reached its structure, which is most of TS115 and all but one CASP12 target.
+  The last column therefore conflates fold novelty with the age of the
+  structure, the resolution and the target selection, and is printed only so
+  that the small size of the first two columns is visible.
+- **The CASP12 row is one protein.** It is in the table because leaving it out
+  would imply the check covered that set.
+- **Topology is coarse.** Sharing a topology is not being a close homologue.
+  The superfamily column is there because it is nearly as large on CB513 (360
+  of 375), so the shared group is largely homologue-level, not merely
+  same-architecture — which is what makes the null result worth something.
+
+Reproduce with `scripts/bench_burial.py homology <cath domain list> <cath
+domain seqs> <train.parquet> <archive> <reference> <predictions> --set <name>`.
+Nothing is downloaded: CATH's two files and the training split are already
+inputs to the dataset build.
+
 ### What is still unrun
 
-TS115, CASP12 and the overlap check were all unrun when this was written and
-have since been done; what they found is above. What remains unrun is **the
-third arm that recomputes accessibility from coordinates** with this project's
-own DSSP, which is the one that would separate convention from skill, and
-**fold-level homology** between these sets and the training domains. Sequence
-overlap is now counted directly and is small; shared ancestry above the
-sequence level is not bounded by anything measured here.
+TS115, CASP12, the overlap check and the fold-level homology check were all
+unrun when this was written and have since been done; what they found is above.
+What remains unrun is **the third arm that recomputes accessibility from
+coordinates** with this project's own DSSP, which is the one that would
+separate convention from skill.
 
 Verified: the arithmetic against numpy, the masking, the alignment checks, all
 refusals against synthetic archives, every layout fact against the real

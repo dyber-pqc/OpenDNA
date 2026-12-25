@@ -7,6 +7,9 @@
                                              models/burial.metadata.json
     python scripts/bench_burial.py check-layout CB513_HHblits.npz
     python scripts/bench_burial.py baseline     CB513_HHblits.npz
+    python scripts/bench_burial.py homology  cath-domain-list.txt cath-domain-seqs.fa \
+                                             train.parquet CB513_HHblits.npz \
+                                             outdir/reference.csv predictions.csv
     python scripts/bench_burial.py self-test
 
 `prepare` turns one of the NetSurfP-2.0 test archives into a FASTA to predict
@@ -55,7 +58,9 @@ behind. Run `inspect` first; if the layout differs, the indices are flags.
 """
 
 import csv
+import hashlib
 import json
+import os
 import sys
 from collections import Counter
 
@@ -409,12 +414,95 @@ MEASURED = {
         "TS115": {"achieved": 0.701, "needed_half_width": 0.4188, "mae": 0.1727},
         "CASP12": {"achieved": 0.644, "needed_half_width": 0.4466, "mae": 0.1940},
     },
+    # `bench_burial.py homology <cath list> <cath seqs> <train.parquet>
+    # <archive> <reference> <predictions> --set <name>` against CATH 4.4
+    # S100: how many of each set's chains carry a CATH classification at all,
+    # how many of those share a topology with the training domains, and what
+    # the head scores on each stratum. `classified` is the denominator that
+    # matters; `unclassified` is CATH's coverage, not the proteins' novelty.
+    "fold_overlap": {
+        "CB513": {"targets": 511, "classified": 459, "shared_topology": 375,
+                  "shared_superfamily": 360, "pearson_shared": 0.7479,
+                  "pearson_unshared": 0.7536, "unshared_targets": 84,
+                  "pearson_unclassified": 0.7523},
+        "TS115": {"targets": 115, "classified": 35, "shared_topology": 27,
+                  "shared_superfamily": 25, "pearson_shared": 0.6334,
+                  "pearson_unshared": 0.6196, "unshared_targets": 8,
+                  "pearson_unclassified": 0.5637},
+        "CASP12": {"targets": 21, "classified": 1, "shared_topology": 1,
+                   "shared_superfamily": 1, "pearson_shared": 0.5321,
+                   "pearson_unshared": None, "unshared_targets": 0,
+                   "pearson_unclassified": 0.4138},
+    },
 }
 
 
 def _count_word(n):
     """Small counts read better as words in a sentence than as digits."""
     return {0: "no", 1: "one", 2: "two", 3: "three"}.get(n, str(n))
+
+
+def verify_predictions(predictions_path, metadata_path="models/burial.metadata.json"):
+    """Refuse a prediction file that the installed head did not produce.
+
+    This exists because it happened. `datasets/cache/netsurfp/*/predictions.csv`
+    held the *previous* head's output, three hours older than the weights that
+    replaced it, and `report` recomputes its figures from whatever file it is
+    handed. Regenerating the card from them produced a published card quoting
+    the old head's accuracy, and nothing complained: the card matched the
+    generator exactly, because the generator had been given the wrong input.
+    The card test compares a card to its generator, which cannot catch this.
+
+    `opendna predict -o <file>` writes `<file>.manifest.json` naming the head's
+    weight digest and the digest of its own output. Both are checked. A
+    prediction file with no manifest is refused rather than trusted, because an
+    unverifiable input is exactly how this went wrong.
+    """
+    stem = predictions_path[:-4] if predictions_path.endswith(".csv") else predictions_path
+    manifest_path = f"{stem}.manifest.json"
+    if not os.path.exists(manifest_path):
+        raise SystemExit(
+            f"{predictions_path} has no {manifest_path} beside it, so which head produced "
+            "it cannot be established. Re-run `opendna predict --task burial -o <file>`; "
+            "scoring an unidentified prediction file is how a card comes to quote a head "
+            "that is no longer installed."
+        )
+    manifest = json.load(open(manifest_path, encoding="utf-8"))
+    metadata = json.load(open(metadata_path, encoding="utf-8"))
+
+    produced = manifest.get("head", {}).get("weights_sha256")
+    installed = metadata.get("weights_sha256")
+    if not produced or not installed:
+        raise SystemExit(
+            f"{manifest_path} or {metadata_path} records no weight digest; "
+            "the two cannot be compared"
+        )
+    if produced != installed:
+        raise SystemExit(
+            f"{predictions_path} was produced by head {produced[:16]} but "
+            f"{metadata_path} describes {installed[:16]}. These are different weights and "
+            "any figure from them would describe a head nobody can obtain."
+        )
+
+    recorded = manifest.get("output", {}).get("sha256")
+    if recorded:
+        digest = hashlib.sha256()
+        with open(predictions_path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != recorded:
+            raise SystemExit(
+                f"{predictions_path} has changed since {manifest_path} was written "
+                f"({digest.hexdigest()[:16]} against {recorded[:16]}); the manifest no "
+                "longer describes the file it names"
+            )
+    return produced
+
+
+def _plural(n, noun):
+    """`1 target`, `8 targets`. A published table saying "1 targets" invites the
+    reader to wonder what else was not checked."""
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 
 
 def _set_figures(reference_path, predictions_path):
@@ -450,6 +538,11 @@ def report(out_path, pairs, metrics_path="models/burial.metrics.json"):
     where they came from.
     """
     sets = ["CB513", "TS115", "CASP12"]
+    # Before anything is computed: this writes a file that becomes a published
+    # card, so the predictions behind it are checked against the installed head
+    # rather than assumed to be its output. See `verify_predictions`.
+    for name, (_, pred) in zip(sets, pairs):
+        print(f"{name}: predictions from head {verify_predictions(pred)[:16]}")
     figures = {name: _set_figures(ref, pred) for name, (ref, pred) in zip(sets, pairs)}
     with open(metrics_path, encoding="utf-8") as handle:
         metrics = json.load(handle)
@@ -458,6 +551,7 @@ def report(out_path, pairs, metrics_path="models/burial.metrics.json"):
 
     base = MEASURED["baseline_pearson"]
     previous = MEASURED["previous_head"]
+    folds = MEASURED["fold_overlap"]
     mine = {s: figures[s]["pearson"] for s in sets}
     nsp2 = {s: PUBLISHED[s]["NetSurfP-2.0"] for s in sets}
 
@@ -568,10 +662,50 @@ def report(out_path, pairs, metrics_path="models/burial.metrics.json"):
             f"**{mine['CASP12']:.3f} Pearson on CASP12 is the most defensible estimate of what "
             "this head does on a protein nobody has seen before.**"},
         {"kind": "prose", "text":
-            "**Still unmeasured:** fold-level homology between these sets and the 7,363 "
-            "training domains. Sequence-level overlap is now counted directly and is small; "
-            "shared ancestry at the fold level is not bounded by anything here. See "
-            "[BENCHMARKS.md](../docs/BENCHMARKS.md)."},
+            "**Shared ancestry at the fold level does not explain it either, and that is now "
+            "measured rather than listed as a gap.** Each evaluation chain was given a CATH "
+            "4.4 classification where CATH holds an identical copy of part of it, and each "
+            "set was split by whether that topology also appears among the 7,363 "
+            "training domains. If fold overlap were inflating the headline figure, the "
+            "shared stratum would score better than the rest. It does not."},
+        {"kind": "table", "headers": ["Set", "Classified", "Share a training topology",
+                                      "Pearson, shared", "Pearson, classified but not shared"],
+         "align": ["left", "right", "right", "right", "right"],
+         "rows": [
+             [s,
+              f"{folds[s]['classified']} of {folds[s]['targets']}",
+              str(folds[s]['shared_topology']),
+              f"{folds[s]['pearson_shared']:.4f}"
+              + (f" ({_plural(folds[s]['shared_topology'], 'target')})"
+                 if folds[s]['shared_topology'] < 5 else ""),
+              (f"{folds[s]['pearson_unshared']:.4f} "
+               f"({_plural(folds[s]['unshared_targets'], 'target')})")
+              if folds[s]['pearson_unshared'] is not None
+              else "no such target"]
+             for s in sets]},
+        {"kind": "prose", "text":
+            "On CB513, where the comparison rests on enough targets to mean anything, sharing "
+            f"a training topology scores **{folds['CB513']['pearson_shared']:.4f}** against "
+            f"**{folds['CB513']['pearson_unshared']:.4f}** for the chains CATH classifies into "
+            "a topology training never saw — the shared group is *slightly worse*. TS115 "
+            f"points the other way by a similar margin "
+            f"({folds['TS115']['pearson_shared']:.4f} against "
+            f"{folds['TS115']['pearson_unshared']:.4f}) on "
+            f"{folds['TS115']['unshared_targets']} targets rather than "
+            f"{folds['CB513']['unshared_targets']}. Neither difference is big enough to carry "
+            "an argument, and that is the result: the ordering of these three figures is not "
+            "fold memorisation, any more than it was sequence identity."},
+        {"kind": "prose", "text":
+            "**What this cannot settle.** A chain goes unclassified unless CATH 4.4 holds an "
+            "identical copy of part of it, and CATH 4.4 predates most of TS115 and all but one "
+            f"target of CASP12: {folds['TS115']['classified']} of "
+            f"{folds['TS115']['targets']} TS115 chains and "
+            f"{folds['CASP12']['classified']} of {folds['CASP12']['targets']} CASP12 chains "
+            "carry a classification at all. Unclassified means CATH has not reached the "
+            "structure, not that the fold is new, so the third stratum this check prints is "
+            "not a control group and the CASP12 row rests on a single protein. The claim "
+            "supported here is the narrow one: among chains whose fold is known, knowing it "
+            "was in training does not predict a better answer."},
         {"kind": "prose", "text":
             "Reproduce it with `scripts/bench_burial.py`; the method is in "
             "[BENCHMARKS.md](../docs/BENCHMARKS.md)."},
@@ -770,6 +904,170 @@ def coverage(reference_path, predictions_path, metadata_path):
     return 0
 
 
+# The width of the exact match used to attach a CATH domain to an evaluation
+# chain. Long enough that a 30-residue coincidence between unrelated proteins is
+# not a realistic worry, short enough to index on.
+CATH_PROBE = 30
+
+
+def _cath_tables(list_path, fasta_path):
+    """CATH's classification and sequences, keyed for substring lookup.
+
+    Returns the per-domain (C, A, T, H) numbers, the domain sequences, and an
+    index from each sequence's first `CATH_PROBE` residues to the domains that
+    start with them. The index exists because the question asked below is "does
+    any CATH domain occur inside this chain", which no dictionary of whole
+    sequences can answer.
+    """
+    classification = {}
+    with open(list_path, encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith("#"):
+                continue
+            fields = line.split()
+            if len(fields) >= 5:
+                classification[fields[0]] = tuple(fields[1:5])
+    if not classification:
+        raise SystemExit(f"{list_path} classified nothing; is it the CathDomainList file?")
+
+    sequences, current = {}, None
+    with open(fasta_path, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if line.startswith(">"):
+                # >cath|4_4_0|107lA00/1-162
+                parts = line.split("|")
+                if len(parts) < 3:
+                    raise SystemExit(f"{fasta_path}: cannot read a domain id out of {line!r}")
+                current = parts[2].split("/")[0]
+                sequences[current] = []
+            elif current:
+                sequences[current].append(line)
+    sequences = {domain: "".join(parts) for domain, parts in sequences.items()}
+    if not sequences:
+        raise SystemExit(f"{fasta_path} held no sequences")
+
+    index = {}
+    for domain, sequence in sequences.items():
+        if len(sequence) >= CATH_PROBE and domain in classification:
+            index.setdefault(sequence[:CATH_PROBE], []).append(domain)
+    return classification, sequences, index
+
+
+def _cath_label(chain, classification, sequences, index):
+    """Every CATH domain whose sequence occurs exactly inside this chain.
+
+    Exact, so a chain goes unlabelled unless CATH holds an identical copy of
+    part of it. That is the right conservatism for the question -- a guessed
+    classification would decide the answer -- but it means "unlabelled" says
+    something about CATH's coverage and nothing about the protein.
+    """
+    found = set()
+    for start in range(len(chain) - CATH_PROBE + 1):
+        for domain in index.get(chain[start:start + CATH_PROBE], ()):
+            sequence = sequences[domain]
+            if chain[start:start + len(sequence)] == sequence:
+                found.add(classification[domain])
+    return found
+
+
+def homology(list_path, fasta_path, training_path, archive_path, reference_path,
+             predictions_path, label=None):
+    """Does sharing a fold with the training domains make this head better?
+
+    The sequence-overlap check already here counts near-identical proteins and
+    finds few. Shared ancestry *above* the sequence level is the obvious next
+    worry, and until now nothing bounded it: a chain can be 20% identical to
+    everything in training and still fold the same way.
+
+    This attaches a CATH classification to each evaluation chain by exact
+    sequence match, splits the set by whether that classification's topology
+    also appears among the training domains, and scores the parts separately.
+    If fold overlap were inflating the headline figure, the shared part would
+    score better than the rest. Read the printed table before believing it does
+    or does not: the unlabelled part is not a control group, because CATH 4.4
+    predates most of TS115 and almost all of CASP12, so being unlabelled tracks
+    a structure's age rather than its novelty.
+    """
+    try:
+        import pyarrow.parquet as parquet
+    except ImportError:
+        raise SystemExit(
+            "this needs pyarrow to read the training split; `pip install pyarrow`"
+        ) from None
+
+    # First, because reading CATH takes a few seconds and a stale prediction
+    # file would waste them to produce figures about the wrong head.
+    print(f"predictions from head {verify_predictions(predictions_path)[:16]}")
+    classification, sequences, index = _cath_tables(list_path, fasta_path)
+    training = parquet.read_table(training_path).column("domain_id").to_pylist()
+    unclassified = [d for d in training if d not in classification]
+    if unclassified:
+        raise SystemExit(
+            f"{len(unclassified)} of {len(training)} training domains are not in "
+            f"{list_path}, first {unclassified[:3]}; the two are different CATH releases "
+            "and a topology from one does not mean the same thing in the other"
+        )
+    training_topologies = {classification[d][:3] for d in training}
+    training_superfamilies = {classification[d] for d in training}
+
+    print(f"CATH: {len(classification)} classified domains, {len(sequences)} sequences")
+    print(f"training: {len(training)} domains, {len(training_topologies)} topologies, "
+          f"{len(training_superfamilies)} homologous superfamilies")
+
+    targets = load(archive_path)
+    labelled, shares_topology, shares_superfamily = {}, set(), set()
+    for identifier, sequence, _, _ in targets:
+        found = _cath_label(sequence, classification, sequences, index)
+        if not found:
+            continue
+        labelled[identifier] = found
+        if {entry[:3] for entry in found} & training_topologies:
+            shares_topology.add(identifier)
+        if found & training_superfamilies:
+            shares_superfamily.add(identifier)
+
+    name = label or "this set"
+    print(f"\n{name}: {len(targets)} targets, {len(labelled)} carry a CATH classification")
+    print(f"  share a topology with training:            {len(shares_topology)}")
+    print(f"  share a homologous superfamily:            {len(shares_superfamily)}")
+    print(f"  no CATH classification, so unjudgeable:    {len(targets) - len(labelled)}")
+
+    reference = read_reference(reference_path)
+    predictions = read_predictions(predictions_path)
+    groups = {"shares a training topology": ([], [], set()),
+              "classified, no shared topology": ([], [], set()),
+              "unclassified by CATH 4.4": ([], [], set())}
+    for key, (rsa, _, evaluate) in reference.items():
+        if not evaluate or key not in predictions:
+            continue
+        target = key[0]
+        if target in shares_topology:
+            group = "shares a training topology"
+        elif target in labelled:
+            group = "classified, no shared topology"
+        else:
+            group = "unclassified by CATH 4.4"
+        truth, predicted, names = groups[group]
+        truth.append(rsa)
+        predicted.append(predictions[key][0])
+        names.add(target)
+
+    print(f"\n  {'stratum':<32} {'targets':>8} {'residues':>9} {'Pearson':>8}")
+    for group, (truth, predicted, names) in groups.items():
+        if len(truth) < 2 or len(set(truth)) < 2:
+            print(f"  {group:<32} {len(names):>8} {len(truth):>9} {'--':>8}")
+            continue
+        print(f"  {group:<32} {len(names):>8} {len(truth):>9} "
+              f"{pearson(truth, predicted):>8.4f}")
+
+    print("\nThe comparison that matters is the first row against the second: same reference,\n"
+          "same conventions, same era of structure, differing only in whether the fold was\n"
+          "in training. The third row differs in other ways too and is printed because\n"
+          "leaving it out would hide how little of the set the first two cover.")
+    return 0
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -796,6 +1094,8 @@ def main(argv):
         return baseline(positional[0])
     if command == "coverage" and len(positional) >= 3:
         return coverage(positional[0], positional[1], positional[2])
+    if command == "homology" and len(positional) >= 6:
+        return homology(*positional[:6], label=flags.get("set"))
     if command == "inspect" and positional:
         return inspect(positional[0])
     if command == "prepare" and len(positional) >= 2:

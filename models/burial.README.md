@@ -99,7 +99,17 @@ Two candidate remedies have now been tested and both are ruled out. Adding align
 
 **So treat the held-out figures above with suspicion.** The held-out Spearman on this page is 0.770. On CASP12 the pooled Spearman is 0.380. The held-out split was drawn from the same pool as the training data, which bounds sequence identity without removing shared ancestry at the fold level, and on this evidence it overstates generalisation by roughly a factor of two. Retraining did not change that ratio: the head kept 57.8% of its held-out Pearson on CASP12 before and 58.2% after, so ten times the data bought accuracy without buying generalisation. **0.439 Pearson on CASP12 is the most defensible estimate of what this head does on a protein nobody has seen before.**
 
-**Still unmeasured:** fold-level homology between these sets and the 7,363 training domains. Sequence-level overlap is now counted directly and is small; shared ancestry at the fold level is not bounded by anything here. See [BENCHMARKS.md](../docs/BENCHMARKS.md).
+**Shared ancestry at the fold level does not explain it either, and that is now measured rather than listed as a gap.** Each evaluation chain was given a CATH 4.4 classification where CATH holds an identical copy of part of it, and each set was split by whether that topology also appears among the 7,363 training domains. If fold overlap were inflating the headline figure, the shared stratum would score better than the rest. It does not.
+
+| Set | Classified | Share a training topology | Pearson, shared | Pearson, classified but not shared |
+|---|---:|---:|---:|---:|
+| CB513 | 459 of 511 | 375 | 0.7479 | 0.7536 (84 targets) |
+| TS115 | 35 of 115 | 27 | 0.6334 | 0.6196 (8 targets) |
+| CASP12 | 1 of 21 | 1 | 0.5321 (1 target) | no such target |
+
+On CB513, where the comparison rests on enough targets to mean anything, sharing a training topology scores **0.7479** against **0.7536** for the chains CATH classifies into a topology training never saw — the shared group is *slightly worse*. TS115 points the other way by a similar margin (0.6334 against 0.6196) on 8 targets rather than 84. Neither difference is big enough to carry an argument, and that is the result: the ordering of these three figures is not fold memorisation, any more than it was sequence identity.
+
+**What this cannot settle.** A chain goes unclassified unless CATH 4.4 holds an identical copy of part of it, and CATH 4.4 predates most of TS115 and all but one target of CASP12: 35 of 115 TS115 chains and 1 of 21 CASP12 chains carry a classification at all. Unclassified means CATH has not reached the structure, not that the fold is new, so the third stratum this check prints is not a control group and the CASP12 row rests on a single protein. The claim supported here is the narrow one: among chains whose fold is known, knowing it was in training does not predict a better answer.
 
 Reproduce it with `scripts/bench_burial.py`; the method is in [BENCHMARKS.md](../docs/BENCHMARKS.md).
 

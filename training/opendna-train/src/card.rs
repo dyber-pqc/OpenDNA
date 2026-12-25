@@ -524,10 +524,26 @@ fn block_markdown(block: &crate::bench::Block) -> String {
             // Default to left alignment when the report does not say, which is
             // what a table of names and sets wants; a table of numbers sets
             // `---:` per column itself.
+            //
+            // `left`, `center`/`centre` and `right` are accepted as well as the
+            // markdown separators themselves, because a report author writing
+            // `right` is the obvious mistake and the old behaviour published it
+            // verbatim: a separator row reading `|left|right|` is not a
+            // separator at all, so the whole table renders as plain text. That
+            // happened once, in the burial card's fold-overlap table.
             let align: Vec<&str> = if table.align.is_empty() {
                 vec!["---"; table.headers.len()]
             } else {
-                table.align.iter().map(String::as_str).collect()
+                table
+                    .align
+                    .iter()
+                    .map(|cell| match cell.as_str() {
+                        "left" => "---",
+                        "center" | "centre" => ":---:",
+                        "right" => "---:",
+                        other => other,
+                    })
+                    .collect()
             };
             let _ = writeln!(out, "|{}|", align.join("|"));
             for cells in &table.rows {

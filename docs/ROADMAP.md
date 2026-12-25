@@ -135,11 +135,26 @@ Ordered by how much it would change what somebody can conclude from a result.
 
 ### Measurement
 
-- **An external benchmark for solubility and accessibility.** Neither has one,
-  and the obstacle is access to files rather than modelling: the reference
-  sets are behind terms that forbid redistribution or belong to retired
-  services. Saying there is no number beats quoting the in-domain figure as
-  though it were comparable, but it is still a gap.
+- ~~**An external benchmark for solubility and accessibility.**~~ **Both now
+  have one.** Accessibility is scored against CB513, TS115 and CASP12 with
+  NetSurfP-2.0's and 3.0's own published figures beside it, and solubility
+  against the DeepSol independent test set; both are produced by the scripts
+  that compute them rather than written into the cards by hand, and both are on
+  the model cards and in [BENCHMARKS.md](BENCHMARKS.md).
+
+  Neither flatters the head. Accessibility loses to NetSurfP on every set and
+  the gap widens as the sets get harder; solubility, scored as a ranking check
+  against a benchmark that measures a different quantity, comes out close to
+  chance. Four candidate explanations for the accessibility spread have been
+  measured and ruled out — length, windowing, the normalisation convention,
+  sequence overlap with training — and so has fold-level homology, which was
+  the last one standing. What is left is the frozen representation and the
+  head's capacity.
+
+  The original entry said the obstacle was access to files. That was wrong in
+  an instructive way, and the paragraphs below record why: the problem was
+  almost never a restrictive licence but the absence of any stated terms, and
+  for accessibility the ground truth turned out not to need anyone's files.
 
   **There is now a plan**, in [BENCHMARKS.md](BENCHMARKS.md), and the two
   heads need different things. Accessibility may not need anyone's files at
